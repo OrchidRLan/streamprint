@@ -22,6 +22,8 @@ Unzip the download and open **streamprint.html** in a browser. Everything runs i
 
 **Try Compare clocks.** Follow one code point from server write to app receipt to DOM write in [four recorded experiments](examples/stages#try-the-clock-comparison). Start at position 13 and switch from **Reader hold** to **UI hold**. The long pause moves from before receipt to after it. Use **−** and **+** to step through text that arrived in the same millisecond.
 
+**Bring two files.** In **Compare clocks**, click **Open 2 files** and select a server write trace and a browser receipt-commit pair from the same response. Try [these CPU model recordings](examples/stories/aligned#verify-the-boundary-offline). Step back once to see UI wait drop from 18 ms to zero. Both files stay on your device.
+
 Open the **HTTP pair** menu and select **CPU model**. The replay starts paused at 50 ms. **Per frame** has written 332 of the 358 code points received. Select **Per delta** to see all 358 written at that same instant. **Resume** plays the recording at 0.05× speed by default. The timestamps always show measured milliseconds. The download includes just the timings and lengths from this experiment, with no model weights or generated text.
 
 For a different comparison, select **CPU trials**. The clock opens at 14 ms. Trial **01** has just written its first batch. Choose **05** to see 198 code points still waiting at that same instant. Both runs had a 15 ms p95 wait. [Explore the 12 measurements](examples/stories#compare-the-trials-in-the-viewer).

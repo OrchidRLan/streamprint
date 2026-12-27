@@ -15,7 +15,11 @@ The orange bars show the wait between app receipt and DOM write. At 45 ms, 313 c
 
 ## Verify the boundary offline
 
-All three files came from **one request**. Run the following from the repository root with Node.js 22 or newer. The saved timings need no weights, network or browser.
+All three files came from **one request**. In the [offline viewer](../../../README.md#try-it-offline), click **Compare clocks** → **Open 2 files**. Select [server-writes.json](server-writes.json) and [frame.json](frame.json) together. The viewer opens at position 312. Press **−** to move to 311. The app marker stays at 43 ms and the highlighted line straightens. Choose **SVG** at 312 to reproduce [the chart above](shift.svg).
+
+![The offline viewer shows 256 server writes, 256 receipts and seven DOM writes. The selected position waited 18 milliseconds.](explorer.png)
+
+You can also run the following from the repository root with Node.js 22 or newer. The saved timings need no weights, network or browser.
 
 ```sh
 node report.js examples/stories/aligned/frame.json --at-ms 45

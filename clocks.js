@@ -12,27 +12,36 @@ function setupClocks() {
     ui:'The app held 24 deltas before writing them to the page.'
   }
   const runs = {}
-  let span = 0, active, current, geometry
-  for (const key of Object.keys(stories)) {
-    const pair = analyzePair(recordings[key])
-    const writer = summarize(recordings[key+'-writes'])
+  let active, current, geometry, revision = 0
+  let demoPoint = slider.valueAsNumber
+  function prepare(writer,pair) {
     const aligned = alignStages(writer,{pair},256)
     const {codePoints} = aligned.summary
-    const points = Array.from({length:codePoints},(_,i)=>aligned.inspect(i+1))
+    // Up to 500 billion positions can be represented in a small file.
+    // Bound the backdrop only. Always look up the selected point exactly.
+    const length = Math.min(128,codePoints)
+    const points = Array.from({length},(_,i)=>
+      aligned.inspect(1+Math.round(i*(codePoints-1)/Math.max(1,length-1))))
     const last = points.at(-1)
-    span = Math.max(span,last.serverElapsedMs,last.receiptElapsedMs+last.uiWaitMs)
-    runs[key] = {points,aligned}
+    const end = Math.max(last.serverElapsedMs,last.receiptElapsedMs+last.uiWaitMs)
+    const unit = end < 100 ? 2 : end < 1000 ? 10 : 100
+    const span = Math.max(1,Math.ceil(end/unit))*unit
+    return {points,aligned,span}
   }
-  // All four recordings share one duration scale. Server and browser
-  // elapsed times each start at the first text on their own clock.
-  span = Math.ceil(span/100)*100
+  for (const key of Object.keys(stories)) {
+    runs[key] = prepare(summarize(recordings[key+'-writes']),analyzePair(recordings[key]))
+  }
+  // Share the duration scale when moving between controlled experiments.
+  const demoSpan = Math.max(...Object.values(runs).map(run=>run.span))
+  for (const run of Object.values(runs)) run.span = demoSpan
 
   function draw() {
     if (!dialog.open || !active) return
     const w = plot.clientWidth, h = plot.clientHeight
     if (!w || !h) return
+    const {span} = active
     const left = w < 420 ? 51 : 76, right = w-9
-    const y = [17, Math.round((h-18)/2), h-35]
+    const y = h < 100 ? [9,Math.round((h-15)/2),h-24] : [17,Math.round((h-18)/2),h-35]
     const x = time => +(left+(right-left)*time/span).toFixed(2)
     const head = ['Server','App','DOM']
     const inks = ['#a6ebcd','#77b6ff','#ff9669']
@@ -42,22 +51,27 @@ function setupClocks() {
       const mid = (y[i]+y[i+1])/2
       return `M${a} ${y[i]}C${a} ${mid} ${b} ${mid} ${b} ${y[i+1]}`
     }
-    geometry = active.points.map(p=>{
+    geometry = p=>{
       const positions = [x(p.serverElapsedMs),x(p.receiptElapsedMs),x(p.receiptElapsedMs+p.uiWaitMs)]
       return {links:[link(positions[0],positions[1],0),link(positions[1],positions[2],1)],
         dots:positions.map((px,i)=>`<circle cx="${px}" cy="${y[i]}" r="4"/>`).join('')}
-    })
-    const connections = [0,1].map(i=>`<path d="${geometry.map(g=>g.links[i]).join('')}" stroke="${inks[i+1]}" stroke-opacity=".53" fill="none" stroke-width="1.5"/>`).join('')
-    const ticks = [0,.5,1].map((fraction,i)=>`<text x="${x(fraction*span)}" y="${h-7}" text-anchor="${['start','middle','end'][i]}" fill="#b8c7d5">${ms(fraction*span)}</text>`).join('')
+    }
+    const backdrop = active.points.map(geometry)
+    const connections = [0,1].map(i=>`<path d="${backdrop.map(g=>g.links[i]).join('')}" stroke="${inks[i+1]}" stroke-opacity=".53" fill="none" stroke-width="1.5"/>`).join('')
+    const ticks = [0,.5,1].map((fraction,i)=>{
+      if (i === 1 && right-left < 22*ms(span).length) return ''
+      return `<text x="${x(fraction*span)}" y="${h-7}" text-anchor="${['start','middle','end'][i]}" fill="#b8c7d5">${ms(fraction*span)}</text>`
+    }).join('')
     plot.innerHTML = `<g font-family="monospace" font-size="${w < 420 ? 11 : 13}">${tracks}${connections}${ticks}</g>
       <g id="stageFocus" stroke="#101827" stroke-width="2" fill="#deff63"></g>`
     updatePoint()
   }
 
   function updatePoint(announce=false) {
-    current = active.points[slider.valueAsNumber-1]
+    current = active.aligned.inspect(slider.valueAsNumber)
     const {point,serverElapsedMs,receiptElapsedMs,shiftMs,uiWaitMs} = current
-    const focus = geometry[point-1]
+    if ($('clockImported').hidden) demoPoint = point
+    const focus = geometry(current)
     const path = focus.links.join('')
     $('stageFocus').innerHTML = `<path d="${path}" fill="none" stroke-width="5"/>
       <path d="${path}" fill="none" stroke="#deff63" stroke-width="2.7"/>${focus.dots}`
@@ -68,25 +82,87 @@ function setupClocks() {
     $('stageShift').textContent = shift
     $('stageWait').textContent = ms(uiWaitMs)
     $('prevPoint').setAttribute('aria-disabled',String(point===1))
-    $('nextPoint').setAttribute('aria-disabled',String(point===active.points.length))
+    $('nextPoint').setAttribute('aria-disabled',String(point===+slider.max))
     const detail = `${point} of ${slider.max}. Server elapsed ${ms(serverElapsedMs)}, app elapsed ${ms(receiptElapsedMs)}, receipt shift ${shift}, UI wait ${ms(uiWaitMs)}.`
     slider.setAttribute('aria-valuetext',detail)
-    plot.setAttribute('aria-label','Server write to app receipt to DOM write. Selected code point '+detail)
+    const coverage = active.points.length < +slider.max ? '128 sampled positions. ' : ''
+    plot.setAttribute('aria-label','Server write to app receipt to DOM write. '+coverage+'Selected code point '+detail)
     if (announce) $('clockAnnouncement').textContent = 'Code point '+detail
   }
 
-  function choose() {
-    const mode = $('clockModes').querySelector(':checked').value
-    active = runs[mode]
-    slider.max = active.points.length
-    $('stageStory').textContent = stories[mode]
+  function showRun(run,story,custom) {
+    active = run
+    $('clockError').textContent = ''
+    $('clockModes').hidden = custom
+    $('clockImported').hidden = !custom
+    slider.max = run.aligned.summary.codePoints
+    slider.valueAsNumber = custom ? run.aligned.inspect().point : demoPoint
+    dialog.classList.toggle('longPoints',slider.max.length > 6)
+    dialog.classList.toggle('longTimes',run.span >= 100000)
+    $('stageStory').textContent = story
     draw()
-    $('clockAnnouncement').textContent = stories[mode]+' Code point '+slider.getAttribute('aria-valuetext')
+    $('clockAnnouncement').textContent = story+' Code point '+slider.getAttribute('aria-valuetext')
+  }
+  function choose() {
+    revision++
+    const mode = $('clockModes').querySelector(':checked').value
+    showRun(runs[mode],stories[mode],false)
+  }
+  $('clockDemos').onclick = () => {
+    choose()
+    $('clockModes').querySelector(':checked').focus({preventScroll:true})
+  }
+  $('clockFiles').onchange = async event => {
+    const input = event.target
+    const files = [...input.files]
+    input.value = ''
+    const request = ++revision
+    const error = $('clockError')
+    error.textContent = ''
+    const hint = 'Select one server trace and one browser receipt-commit pair.'
+    if (files.length !== 2) {
+      error.textContent = hint
+      return
+    }
+    if (files.some(file=>file.size > 4000000)) {
+      error.textContent = 'File exceeds 4 MB.'
+      return
+    }
+    let buffers
+    try {
+      buffers = await Promise.all(files.map(file=>file.arrayBuffer()))
+    } catch {
+      if (request === revision && dialog.open) error.textContent = 'Could not read the selected files.'
+      return
+    }
+    if (request !== revision || !dialog.open) return
+    let recordings
+    try {
+      recordings = buffers.map(parseRecording)
+    } catch {
+      error.textContent = 'Invalid recording. Check JSON, times, counts and size limits.'
+      return
+    }
+    const writer = recordings.find(file=>file.trace)?.trace
+    const pair = recordings.find(file=>file.pair)?.pair
+    if (!writer || !pair) {
+      error.textContent = hint
+      return
+    }
+    const [app,dom] = pair.traces
+    if (writer.total !== app.total) {
+      error.textContent = 'Server and browser code point totals differ.'
+      return
+    }
+    const count = (track,word) => number.format(track.events.length)+' '+word+(track.events.length===1?'':'s')
+    const story = [count(writer,'server write'),count(app,'receipt'),count(dom,'DOM write')].join(' · ')
+    showRun(prepare(writer,pair),story,true)
   }
   $('compare').onclick = () => {
     if (frame) seek(+$('time').value)
     dialog.showModal()
-    choose()
+    if (!active) choose()
+    else draw()
   }
   $('clockModes').onchange = choose
   slider.oninput = () => updatePoint()
@@ -94,7 +170,7 @@ function setupClocks() {
     if (event.key === 'Enter' && !event.repeat) updatePoint(true)
   }
   function step(delta) {
-    if (slider.valueAsNumber+delta < 1 || slider.valueAsNumber+delta > active.points.length) return
+    if (slider.valueAsNumber+delta < 1 || slider.valueAsNumber+delta > +slider.max) return
     slider.valueAsNumber += delta
     updatePoint(true)
   }
@@ -113,6 +189,8 @@ function setupClocks() {
       dialog.close()
   }
   dialog.onclose = () => {
+    revision++
+    $('clockError').textContent = ''
     if (!dialog.open) $('compare').focus({preventScroll:true})
   }
   new ResizeObserver(draw).observe(plot)

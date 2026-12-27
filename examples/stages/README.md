@@ -21,7 +21,15 @@ Open the [offline viewer](../../README.md#try-it-offline) and click **Compare cl
 
 Switch to **UI hold** without moving the slider. The line now stretches between app receipt and DOM write. Switch back to **Reader hold** and step from 13 to 36. Those 24 code points reached the app in the same millisecond. The server elapsed time changes at every step.
 
-Use the slider, arrow keys or **−** and **+** to move by text position. **SVG** exports the [shift and UI wait chart](#compare-two-clocks) for the selected recording and position. Escape closes the comparison and leaves playback paused at the original time. This view uses the four built-in recordings. The [CLI](#align-your-own-recordings) can also compare your own files.
+Use the slider, arrow keys or **−** and **+** to move by text position. **SVG** exports the [shift and UI wait chart](#compare-two-clocks) for the selected recording and position. Escape closes the comparison and leaves playback paused at the original time.
+
+### Open your own files
+
+Click **Open 2 files** and select both JSON files at once, in either order. The viewer reads one [server write trace](reader-writes.json) up to 2 MB and one [browser receipt-commit pair](reader.json) up to 4 MB. Both must come from the same response with unchanged text and order. Counts can match even when the text differs. If you recorded app receipts alone, use the [CLI](#align-your-own-recordings).
+
+The first selection marks the earliest position with the largest absolute receipt shift or UI wait. The background connects up to 128 evenly spaced positions. The highlighted line follows the exact position you choose. **Demos** returns to the previous experiment and position. Invalid files leave the last valid plot and export in place. File names and extra JSON fields stay out of the chart.
+
+Try [a real CPU model run](../stories/aligned#verify-the-boundary-offline) to see two positions received within the same millisecond land in different DOM batches.
 
 ## Follow the 13th code point
 

@@ -4,6 +4,7 @@ const {execFileSync} = require('node:child_process')
 const {readFile} = require('node:fs/promises')
 const {pathToFileURL} = require('node:url')
 const {resolve} = require('node:path')
+const {setTimeout:wait} = require('node:timers/promises')
 const {chromium} = require('playwright')
 const {checkPosterPng} = require('./check-png.cjs')
 const {checkReport,checkFirstWrite} = require('./check-report.cjs')
@@ -26,6 +27,14 @@ async function delayNextPng(page) {
 async function check(browser, width) {
   const touch = width <= 390
   const page = await browser.newPage({viewport:{width, height:900},hasTouch:touch})
+  // This suite can trigger 11 anchor downloads in under one second on
+  // touch emulation. Pace groups of exports so Chromium accepts each one.
+  const downloads = []
+  page.on('download',()=>downloads.push(Date.now()))
+  async function paceExports() {
+    const fifthLast = downloads.at(-5)
+    if (fifthLast && fifthLast+1050 > Date.now()) await wait(fifthLast+1050-Date.now())
+  }
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => {
@@ -119,6 +128,7 @@ async function check(browser, width) {
       await checkReport(page,JSON.parse(example),812,touch)
     }
     if (mode === 'ui') {
+      await paceExports()
       const dialog = page.getByRole('dialog',{name:'Timing poster'})
       const preview = page.locator('#posterPreview svg')
       const time = await page.inputValue('#time')
@@ -203,7 +213,9 @@ async function check(browser, width) {
       assert.equal(await page.inputValue('#time'),paused)
     }
   }
+  await paceExports()
   await checkStudy(page,touch)
+  await paceExports()
   // The same model response went to two DOM elements in one tab. Changing
   // policies should preserve both the receipt plot and the instant inspected.
   await page.selectOption('#recording','stories')
@@ -327,6 +339,7 @@ async function check(browser, width) {
   await page.keyboard.press('Home')
   assert.equal(await page.inputValue('#time'),'0')
   await checkReport(page,fixture,0,touch)
+  await paceExports()
   await page.locator('#time').press('End')
   assert.equal(await page.inputValue('#time'),'90')
   await page.locator('#plot1').click()
