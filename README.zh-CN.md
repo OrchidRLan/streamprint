@@ -83,6 +83,19 @@ node report.js examples/loopback/ui.json --max-gap-ms 200 --max-ui-p95-ms 200
 
 p95 按码点计算。第二次录制里，至少 95% 的码点在收到后的 747 ms 内写入了页面。即使指定了快照时间，阈值检查仍覆盖整份录制。详见[命令行参数和退出码](README.md#check-traces-in-ci)。
 
+### 先试算阈值会触发多少次
+
+在 [1,000 轮本机 HTTP 对照](examples/soak)中，每轮同时发起两个请求。第一条流每隔 24 ms 安排一次发送，第二条故意暂存 42 个块。若把最长接收间隔的上限定为 50 ms，第一条有 2 轮超限，第二条有 1,000 轮超限。即便最慢的那次间隔达到 87 ms，第一条流仍然收齐了全部 120 个块。
+
+[逐轮分布图](examples/soak/gaps.svg)的两行使用不同纵轴。斜线标出两次采样间断，分别约为 315 秒和 626 秒。发送策略和协议都不同，仅凭这组结果无法判断哪种协议更快。
+
+用保存的数字离线试算其他门槛。这里统计每条请求的最长间隔，试算超限不会让命令失败。
+
+```sh
+node tools/soak.js examples/soak/pairs.ndjson --try-gap-ms 50
+node tools/soak.js examples/soak/pairs.ndjson --try-gap-ms 200
+```
+
 ### 给 GitHub Issue 附上测量结果
 
 两次停顿都接近 850 ms，期间应用收到了多少文字？在 **Server hold** 里，应用直到页面恢复写入的那一毫秒才收到 25 个码点。在 **UI hold** 里，应用在两次写入之间收到了 24 个码点，恢复写入时又收到 1 个。队列在这段 846 ms 的间隔里有 812 ms 处于非空状态。

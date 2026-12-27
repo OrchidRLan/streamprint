@@ -32,6 +32,8 @@ For the original two-request comparison, choose **HTTP pair** and press **Replay
 
 The HTTP pair comes from two local HTTP fixtures, one sending SSE and one sending NDJSON. Both schedule 120 chunks with 603 code points. B deliberately holds 42 chunks. This illustrates buffering, not a performance comparison between protocols or models.
 
+**[How often would a 50 ms gap check fire?](examples/soak)** In 1,000 local HTTP pairs, the steady stream crossed that limit twice. The deliberately held stream crossed it every time. [See every run](examples/soak/gaps.svg) or try a different limit on the saved data.
+
 ### Keyboard and touch
 
 Tab to the timeline and use the arrow keys to move one millisecond at a time. Home and End jump to the boundaries. Press Enter on the timeline to pause and send the current time, both chunk counts and any waiting count to a screen reader. **Jump to gap** and **Jump to peak** send the same readout. On a touch screen, tap a chart to seek.
@@ -223,6 +225,8 @@ Remote endpoints require HTTPS. They receive your prompt and may incur provider 
 For a URL ending in `/responses` or `/responses/`, the probe requests [`store: false`](https://developers.openai.com/api/docs/guides/migrate-to-responses). Check your provider’s data retention policy before sending sensitive prompts. To exercise the Responses path locally without credentials or a model, run `node tools/check-http.js`.
 
 ## Check traces in CI
+
+To try a gap budget before enforcing it, run `node tools/soak.js examples/soak/pairs.ndjson --try-gap-ms 50`. This [offline experiment](examples/soak) counts how many of the recorded requests would have exceeded the limit. The report below enforces it on an individual recording.
 
 Run the report from the repository with Node.js 22 or later. The included example is offline and uses a recorded browser run with synthetic input.
 
