@@ -8,7 +8,8 @@ const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname, '../index.html')).href
 
 async function check(browser, width) {
-  const page = await browser.newPage({viewport:{width, height:900}})
+  const touch = width <= 390
+  const page = await browser.newPage({viewport:{width, height:900},hasTouch:touch})
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => {
@@ -36,6 +37,7 @@ async function check(browser, width) {
     return readFile(await file.path(), 'utf8')
   }
   const fits = async () => assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  const focused = () => page.evaluate(() => document.activeElement.id)
   await fits()
   for (const mode of ['steady','server','ui']) {
     await page.selectOption('#recording',mode)
@@ -45,7 +47,12 @@ async function check(browser, width) {
     assert.match(await page.getAttribute('#flow','aria-label'), /All 48 code points/)
     assert(!await page.isVisible('#backlog'))
     assert(await page.isVisible('#flow'))
-    await page.locator('#flow').click()
+    if (touch) {
+      const small = await page.locator('button:visible,select:visible,.upload:visible,#time').evaluateAll(
+        controls => controls.filter(el => el.offsetHeight < 44 || el.offsetWidth < 44).map(el => el.id))
+      assert.deepEqual(small,[])
+      await page.locator('#flow').tap()
+    } else await page.locator('#flow').click()
     const waiting = await page.textContent('#queue')
     if (mode === 'ui') {
       assert.match(waiting,/^1[12] code points/)
@@ -63,9 +70,14 @@ async function check(browser, width) {
     assert(!await page.isVisible('#backlog'))
     assert.equal(await page.textContent('#queue'), waiting)
   }
-  await page.click('#run')
+  await page.locator('#run').press('Enter')
   await page.waitForSelector('#experiment')
+  assert.equal(await page.getAttribute('#run','aria-disabled'),'true')
+  assert.equal(await focused(),'run')
+  await page.keyboard.press('Enter')
   await page.waitForSelector('#paired')
+  assert.equal(await focused(),'run')
+  assert.equal(await page.getAttribute('#run','aria-disabled'),null)
   await fits()
   assert.equal(await page.textContent('#incoming'),await page.textContent('#written'))
   const data = JSON.parse(await download('#json'))
@@ -76,8 +88,11 @@ async function check(browser, width) {
   console.log(width, await page.textContent('#summary'), await page.textContent('#queue'))
 
   const fixture = {version:1,kind:'receipt-commit',received:[[10,2],[50,4]],committed:[[90,6]]}
+  await page.focus('#import1')
   await upload({...fixture,extra:'private'},1)
   await page.waitForFunction(() => document.getElementById('summary').textContent.includes('80 ms'))
+  assert.equal(await focused(),'import1')
+  assert.equal(await page.inputValue('#import1'),'')
   assert.equal(await page.inputValue('#recording'),'custom')
   await page.click('#backlogTab')
   const queue = page.locator('#backlog')
@@ -88,11 +103,21 @@ async function check(browser, width) {
   await page.click('#peak')
   assert.equal(await page.inputValue('#time'),'50')
   assert.match(await page.textContent('#queue'),/^6 code points waiting/)
-  assert.equal(await page.getAttribute('#time','aria-valuetext'),'50 ms, 6 code points waiting')
+  assert.equal(await page.getAttribute('#time','aria-valuetext'),'50 ms, 6 code points waiting, A 2 chunks, B 0 chunks')
+  assert.equal(await page.textContent('#inspection'),await page.getAttribute('#time','aria-valuetext'))
   await page.locator('#time').press('ArrowLeft')
+  assert.equal(await page.textContent('#inspection'),'')
   assert.equal(await page.inputValue('#time'),'49')
+  await page.keyboard.press('Enter')
+  assert.equal(await focused(),'time')
+  assert.equal(await page.textContent('#inspection'),'49 ms, 2 code points waiting, A 1 chunk, B 0 chunks')
+  assert.match(await page.locator('#inspection').ariaSnapshot(),/49 ms, 2 code points waiting, A 1 chunk, B 0 chunks/)
   assert.match(await page.textContent('#queue'),/^2 code points waiting/)
   assert.equal(await page.getAttribute('#queueCursor','transform'),await page.getAttribute('#cursor0','transform'))
+  await page.keyboard.press('Home')
+  assert.equal(await page.inputValue('#time'),'0')
+  await page.keyboard.press('End')
+  assert.equal(await page.inputValue('#time'),'90')
   await page.locator('#plot1').click()
   assert.equal(await page.inputValue('#time'),'45')
   assert.deepEqual(JSON.parse(await download('#json')),fixture)
@@ -108,18 +133,69 @@ async function check(browser, width) {
     name:'bad.json', mimeType:'application/json',
     buffer:Buffer.concat([Buffer.from('{"extra":"'),Buffer.from([0xff]),Buffer.from('","version":1,"events":[[1,1]]}')])
   })
-  await page.getByText('Invalid UTF-8.').waitFor()
+  await page.getByRole('alert').filter({hasText:'Invalid UTF-8.'}).waitFor()
+  assert.equal(await page.getAttribute('#import0','aria-describedby'),'fileError0 fileHint')
+  assert.equal(await page.textContent('#fileError0'),'Invalid UTF-8.')
   assert.deepEqual(JSON.parse(await download('#json')),fixture)
   await upload({...fixture,committed:[[10,6]]})
   await page.getByText('Cannot commit text before receipt').waitFor()
   assert.deepEqual(JSON.parse(await download('#json')),fixture)
-  await upload({version:1,events:[[100,1],[100,2],[150,3]]})
+  // Use the native keyboard path. A re-render must not discard the active
+  // file picker or send the next Tab back to the start of the document.
+  await page.focus('#json')
+  await page.keyboard.press('Tab')
+  assert.equal(await focused(),'import0')
+  const chooser = page.waitForEvent('filechooser')
+  await page.keyboard.press('Enter')
+  await (await chooser).setFiles({
+    name:'private.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({version:1,events:[[100,1],[100,2],[150,3]]}))
+  })
   await page.waitForSelector('#paired',{state:'hidden'})
+  assert.equal(await focused(),'import0')
+  assert.equal(await page.textContent('#fileError0'),'')
+  assert.match(await page.textContent('#title1'),/Prior DOM commit/)
+  await page.keyboard.press('Tab')
+  assert.equal(await focused(),'jump0')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.inputValue('#time'),'100')
+  assert.equal(await page.getAttribute('#time','aria-valuetext'),'100 ms, A 2 chunks, B 1 chunk')
+  assert.equal(await page.textContent('#inspection'),await page.getAttribute('#time','aria-valuetext'))
+  assert.equal(await focused(),'jump0')
+  await fits()
   assert(!await page.isVisible('#peak'))
   assert(!await page.isVisible('#json'))
   assert(!await queue.isVisible())
   assert(!(await download('#save')).includes('DOM backlog'))
   if (width === 1280) {
+    // Simulate a slow file system and an error that mentions a private path.
+    await page.evaluate(() => {
+      const original = File.prototype.arrayBuffer
+      File.prototype.arrayBuffer = async function () {
+        File.prototype.arrayBuffer = original
+        const data = await original.call(this)
+        await new Promise(resolve => { window.finishRead = resolve })
+        return data
+      }
+    })
+    await upload(fixture)
+    await page.waitForFunction(() => !!window.finishRead)
+    await page.selectOption('#recording','server')
+    await page.focus('#time')
+    await page.evaluate(() => window.finishRead())
+    assert.equal(await page.inputValue('#recording'),'server')
+    assert.equal(await focused(),'time')
+    await page.evaluate(() => {
+      const original = File.prototype.arrayBuffer
+      File.prototype.arrayBuffer = async function () {
+        File.prototype.arrayBuffer = original
+        throw Error('secret path')
+      }
+    })
+    await upload(fixture,1)
+    await page.getByText('Could not read the selected file.').waitFor()
+    assert(!(await page.locator('body').innerText()).includes('secret path'))
+    assert.equal(await page.inputValue('#recording'),'server')
     const largest = Array(50000).fill([86400000,10000000])
     await upload({...fixture,received:largest,committed:largest})
     await page.waitForSelector('#paired')
@@ -133,6 +209,7 @@ async function check(browser, width) {
   }
   await page.selectOption('#recording','http')
   await page.click('#play')
+  assert.equal(await page.textContent('#inspection'),'')
   await page.waitForFunction(() => {
     const slider = document.getElementById('time')
     return slider.valueAsNumber > 10 && slider.valueAsNumber < +slider.max

@@ -18,6 +18,12 @@ For the original two-request comparison, choose **HTTP pair** and press **Replay
 
 The HTTP pair comes from two local HTTP fixtures, one sending SSE and one sending NDJSON. Both schedule 120 chunks with 603 code points. B deliberately holds 42 chunks. This illustrates buffering, not a performance comparison between protocols or models.
 
+### Keyboard and touch
+
+Tab to the timeline and use the arrow keys to move one millisecond at a time. Home and End jump to the boundaries. Press Enter on the timeline to pause and send the current time, both chunk counts and any waiting count to a screen reader. **Jump to gap** and **Jump to peak** send the same readout. On a touch screen, tap a chart to seek.
+
+Tab to **Import A** or **Import B** and press Enter to choose a JSON file. Importing a pair replaces both rows. A single trace replaces just the selected row and switches to independent comparison. If you see **Prior DOM commit** or **Prior app receipt**, the other row still comes from the previous pair. A failed import leaves the current recording intact.
+
 ## Where did the pause start?
 
 Two browser runs stopped updating the DOM for almost exactly the same time. In one, the server held back data. In the other, the browser kept receiving text and waited to append it. The [recorded traces](examples/loopback) show how to tell those cases apart.
@@ -248,7 +254,7 @@ unzip -o dist/streamprint.zip -d .local/standalone
 node tools/check-viewer.cjs .local/standalone/streamprint.html
 ```
 
-The tests disable networking, exercise three viewport widths, run the UI demo, validate downloads and replacement imports, and check for unexpected HTTP requests. The archive test also checks for other local file requests. Both browser tools accept an optional `CHROMIUM_PATH` to use an existing Chromium executable.
+The tests disable networking, exercise three viewport widths, run the UI demo, validate downloads and replacement imports, and check for unexpected HTTP requests. They cover keyboard focus, touch targets, delayed reads and error messages. The archive test also checks for other local file requests. Both browser tools accept an optional `CHROMIUM_PATH` to use an existing Chromium executable.
 
 ### Stress-test replay
 

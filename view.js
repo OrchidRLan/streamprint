@@ -170,13 +170,15 @@ function show(position) {
     }
     description += ', '+quantity
   }
-  $('time').setAttribute('aria-valuetext', description)
   traces.forEach((t, i) => {
     const count = arrivalsAt(t.events, position)
     $('clip'+i).setAttribute('width', count === t.events.length ? width : x)
     $('cursor'+i).setAttribute('transform', 'translate('+x+' 0)')
-    $('count'+i).textContent = number.format(count)
+    const chunks = number.format(count)
+    $('count'+i).textContent = chunks
+    description += `, ${'AB'[i]} ${chunks} ${count === 1 ? 'chunk' : 'chunks'}`
   })
+  $('time').setAttribute('aria-valuetext', description)
 }
 
 function draw() {
@@ -193,6 +195,7 @@ function draw() {
 function stop() {
   cancelAnimationFrame(frame)
   frame = null
+  $('inspection').textContent = ''
   $('play').textContent = '▶ Replay'
 }
 
@@ -200,6 +203,13 @@ function seek(position) {
   stop()
   show(position)
   if (position < duration) $('play').textContent = '▶ Resume'
+}
+
+// A jump keeps focus on the button. Announce its result once, without
+// turning playback or every slider step into a live region update.
+function jumpTo(position) {
+  seek(position)
+  $('inspection').textContent = $('time').getAttribute('aria-valuetext')
 }
 
 function loadPair(analysis, source = 'custom') {
@@ -242,54 +252,87 @@ function render() {
   $('flow').replaceChildren()
   $('error').textContent = ''
   $('summary').textContent = report()
-  $('rows').replaceChildren()
   traces.forEach((t, i) => {
     const id = 'AB'[i]
-    const row = document.createElement('section')
-    row.className = 'row'
-    row.style.setProperty('--ink', colors[i])
-    row.setAttribute('aria-labelledby', 'title'+i)
     const range = t.gap ? ms(t.from) + ' → ' + ms(t.from+t.gap) : ''
-    row.innerHTML = `<div class="info">
-      <strong id="title${i}"></strong>
-      <div class="stats"><span>First ${ms(t.first)}</span><span>Last ${ms(t.end)}</span><b>Gap ${ms(t.gap)}</b></div>
-      <label class="upload">↑ Import ${id}<input type="file" accept=".json"></label>
-    </div>
-    <svg role="img" id="plot${i}"></svg>
-    <div class="readout">
-      <span><b id="count${i}"></b> / ${number.format(t.events.length)} chunks</span>
-      ${range ? `<button aria-label="Jump to longest gap in ${id}, ${range}">Jump to gap · ${range}</button>` : ''}
-    </div>`
-    row.querySelector('strong').textContent = id+' / '+names[i]
-    row.querySelector('svg').setAttribute('aria-label',
+    $('fileError'+i).textContent = ''
+    $('title'+i).textContent = id+' / '+names[i]
+    $('first'+i).textContent = 'First '+ms(t.first)
+    $('last'+i).textContent = 'Last '+ms(t.end)
+    $('gap'+i).textContent = 'Gap '+ms(t.gap)
+    $('total'+i).textContent = number.format(t.events.length)
+    $('plot'+i).setAttribute('aria-label',
       `${t.events.length} chunks, ${t.total} code points, maximum pause ${ms(t.gap)} ${range}`)
-    if (range) row.querySelector('button').onclick = () => seek(t.from)
-    row.querySelector('input').onchange = async e => {
-      const file = e.target.files[0]
-      if (!file) return
-      const request = ++revision
-      try {
-        if (file.size > 4000000) throw Error('File exceeds 4 MB.')
-        const raw = await file.arrayBuffer()
-        if (request !== revision) return
-        const {trace, pair} = parseRecording(raw)
-        if (pair) return loadPair(pair)
-        paired = null
-        $('recording').value = 'custom'
-        $('help').textContent = 'These traces are compared independently. ' + importHelp
-        traces[i] = trace
-        names[i] = 'Imported · '+number.format(trace.events.length)+' chunks'
-        $('error').textContent = ''
-        render()
-      } catch (err) {
-        if (request !== revision) return
-        $('error').textContent = err.message
-        e.target.value = ''
-      }
-    }
-    $('rows').append(row)
+    const jump = $('jump'+i)
+    jump.hidden = !range
+    jump.textContent = 'Jump to gap · '+range
+    jump.setAttribute('aria-label', 'Jump to longest gap in '+id+', '+range)
   })
   draw()
+}
+
+async function importRecording(i, input) {
+  const file = input.files[0]
+  if (!file) return
+  const request = ++revision
+  // Allow reselecting the same file and discard its name from the control.
+  input.value = ''
+  $('error').textContent = ''
+  $('fileError0').textContent = $('fileError1').textContent = ''
+  const alert = $('fileError'+i)
+  if (file.size > 4000000) {
+    alert.textContent = 'File exceeds 4 MB.'
+    return
+  }
+  let raw
+  try {
+    raw = await file.arrayBuffer()
+  } catch {
+    // A native read error can include a local path.
+    if (request === revision) alert.textContent = 'Could not read the selected file.'
+    return
+  }
+  if (request !== revision) return
+  let recording
+  try {
+    recording = parseRecording(raw)
+  } catch (err) {
+    alert.textContent = err.message
+    return
+  }
+  if (recording.pair) return loadPair(recording.pair)
+  if (paired) names = ['Prior app receipt', 'Prior DOM commit']
+  paired = null
+  $('recording').value = 'custom'
+  $('help').textContent = 'These traces are compared independently. ' + importHelp
+  traces[i] = recording.trace
+  const n = recording.trace.events.length
+  names[i] = 'Imported · '+number.format(n)+(n === 1 ? ' chunk' : ' chunks')
+  render()
+}
+
+// Keep the same controls across renders. File selection and delayed reads
+// should never drop keyboard focus or pull it back from another control.
+$('fileHint').textContent = importHelp
+for (const [i,id] of ['A','B'].entries()) {
+  const row = document.createElement('section')
+  row.className = 'row'
+  row.style.setProperty('--ink', colors[i])
+  row.setAttribute('aria-labelledby', 'title'+i)
+  row.innerHTML = `<div class="info">
+    <strong id="title${i}"></strong>
+    <div class="stats"><span id="first${i}"></span><span id="last${i}"></span><b id="gap${i}"></b></div>
+    <label class="upload">↑ Import ${id}<input id="import${i}" type="file" accept=".json" aria-describedby="fileError${i} fileHint"></label>
+  </div>
+  <div class="upload-error" role="alert" id="fileError${i}"></div>
+  <svg role="img" id="plot${i}"></svg>
+  <div class="readout">
+    <span><b id="count${i}"></b> / <span id="total${i}"></span> chunks</span>
+    <button id="jump${i}"></button>
+  </div>`
+  $('rows').append(row)
+  $('jump'+i).onclick = () => jumpTo(traces[i].from)
+  $('import'+i).onchange = event => importRecording(i,event.target)
 }
 
 $('play').onclick = () => {
@@ -298,6 +341,7 @@ $('play').onclick = () => {
     return
   }
   const pos = +$('time').value
+  $('inspection').textContent = ''
   const start = performance.now() - (pos === duration ? 0 : pos)
   $('play').textContent = 'Ⅱ Pause'
   function tick() {
@@ -309,6 +353,14 @@ $('play').onclick = () => {
   tick()
 }
 $('time').oninput = () => seek(+$('time').value)
+// Some browsers only expose the numeric value of a native range control
+// even when aria-valuetext is supplied. Offer the same readout on demand.
+$('time').onkeydown = event => {
+  if (event.key === 'Enter' && !event.repeat) {
+    event.preventDefault()
+    jumpTo(+$('time').value)
+  }
+}
 function inspect(event) {
   const svg = event.target.closest('svg')
   if (!svg) return
@@ -335,7 +387,7 @@ function download(name, content, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 
-$('peak').onclick = () => seek(paired.at)
+$('peak').onclick = () => jumpTo(paired.at)
 $('json').onclick = () => {
   // Reconstruct from validated numbers. Never re-export user metadata.
   const [a,b] = paired.traces
@@ -386,9 +438,11 @@ chooseRecording()
 
 // Synthetic arrivals, real timestamps. Mark a commit after the DOM mutation.
 $('run').onclick = async () => {
+  if ($('run').getAttribute('aria-disabled') === 'true') return
+  $('run').setAttribute('aria-disabled','true')
   revision++
   stop()
-  const controls = ['play', 'time', 'save', 'recording', 'run'].map($)
+  const controls = ['play', 'time', 'save', 'recording'].map($)
   controls.forEach(el => el.disabled = true)
   $('paired').hidden = true
   $('rows').hidden = true
@@ -424,5 +478,6 @@ $('run').onclick = async () => {
   } finally {
     $('experiment').hidden = true
     controls.forEach(el => el.disabled = false)
+    $('run').removeAttribute('aria-disabled')
   }
 }

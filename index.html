@@ -57,12 +57,26 @@ svg[hidden]{display:none}
   .tools button{padding-inline:7px;font-size:10px}
   #recording{width:99px;font-size:10px;padding-left:8px;background-position:right 12px center,right 7px center}
 }
+.upload{position:relative;display:inline-flex;align-items:center}
+.upload input[type=file]{inset:0;width:100%;height:100%;cursor:pointer}
+:is(button,select,input[type=range]):focus-visible,.upload:focus-within{outline:3px solid #234ad8;outline-offset:3px}
+.upload-error{color:#a42303;font-size:14px;line-height:1.4}
+.upload-error:not(:empty){margin-top:10px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#run[aria-disabled=true]{opacity:.5;cursor:wait}
+@media(max-width:700px),(pointer:coarse){
+  button,.upload,#time,#recording,.readout button{min-height:44px}
+}
+@media(forced-colors:active){
+  #recording{appearance:auto;background:none}
+  #paired .switch button[aria-pressed=true]{font-weight:bold;text-decoration:underline 2px;text-underline-offset:4px}
+}
 </style>
 <main>
 <header><b>▥ Streamprint</b><span>01 / STREAM TIMING LAB</span></header>
 <h1>Where did it stall?</h1>
 <p id="summary" aria-live="polite"></p>
-<div class="bar"><button id="play">▶ Replay</button><input id="time" type="range" min="0" aria-label="Playback position in milliseconds"><output id="clock" aria-live="off"></output>
+<div class="bar"><button id="play">▶ Replay</button><input id="time" type="range" min="0" aria-label="Playback position in milliseconds" aria-describedby="timelineHint"><output id="clock" aria-live="off"></output>
 <div class="tools"><select id="recording" aria-label="Choose a recording">
   <option value="http">HTTP pair</option>
   <optgroup label="Browser recordings">
@@ -74,6 +88,9 @@ svg[hidden]{display:none}
   <option value="custom" hidden disabled>Imported</option>
 </select><button id="run">Run UI demo</button><button id="save">↓ Save SVG</button></div></div>
 <div id="error" role="alert"></div>
+<span id="inspection" class="sr-only" role="status"></span>
+<span id="timelineHint" class="sr-only">Press Enter to pause and hear chunk counts at this position.</span>
+<span id="fileHint" class="sr-only"></span>
 <div id="experiment" hidden>
   <div><b>RECEIVED · ONE CHARACTER AT A TIME</b><span id="incoming"></span></div>
   <div><b>COMMITTED TO THE DOM · BATCHES OF 12</b><span id="written"></span></div>
