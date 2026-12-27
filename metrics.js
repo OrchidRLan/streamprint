@@ -15,4 +15,32 @@ function summarize(trace) {
   }
   return {events,first:events[0][0],end:previous,total,gap,from}
 }
-if(typeof window==='undefined') globalThis.summarize=summarize
+
+// Upper bound includes every event in a burst at the cursor's timestamp.
+function arrivalsAt(events, time) {
+  let left = 0, right = events.length
+  while (left < right) {
+    const mid = (left + right) >>> 1
+    if (events[mid][0] <= time) left = mid + 1
+    else right = mid
+  }
+  return left
+}
+
+// Overlapping strokes cover the same vertical interval. Preserve the tallest
+// stroke per logical pixel at high density, never the sum of their lengths.
+function plotEvents(events, pixels, duration) {
+  if (events.length <= pixels) return events
+  const columns = []
+  let last = -1
+  for (const event of events) {
+    const col = Math.round(event[0] * pixels / duration)
+    if (col !== last) {
+      columns.push(event)
+      last = col
+    } else if (event[1] > columns[columns.length - 1][1]) {
+      columns[columns.length - 1] = event
+    }
+  }
+  return columns
+}

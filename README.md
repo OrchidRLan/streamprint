@@ -8,7 +8,7 @@ Replay text arrivals side by side, scrub to a pause and export a print for a bug
 
 ## Try it offline
 
-Download and unzip this repository, then open **index.html**. Press Replay. Watch the orange row at about 1.0 s. It goes quiet, then many chunks land together near 2.1 s. Both rows share a millisecond axis. Stroke heights scale with the square root of Unicode code points and are capped for legibility.
+Download and unzip this repository, then open **index.html**. Press Replay. Watch the orange row at about 1.0 s. It goes quiet, then many chunks land together near 2.1 s. Both rows share a millisecond axis. Choose **Jump to gap** to pause at the start of the longest gap, then **Resume** to watch it unfold. The counters include all arrivals at the current millisecond, even if strokes overlap. Stroke heights scale with the square root of Unicode code points and are capped for legibility. When there are more chunks than horizontal pixels, the viewer keeps the largest chunk per pixel column. Metrics and SVG exports use every arrival.
 
 The included recordings come from two local HTTP fixtures, one sending SSE and one sending NDJSON. Both schedule 120 chunks with 603 code points. B deliberately holds 42 chunks. This illustrates buffering, not a performance comparison between protocols or models.
 
@@ -45,6 +45,10 @@ node demo.js
 ```
 
 The last command replaces the demo pair with a fresh loopback recording. OS scheduling affects exact timings.
+
+### Stress-test replay
+
+The optional [browser benchmark](tools/replay-bench.cjs) needs Playwright and Chromium. With those available, run `node tools/replay-bench.cjs` (set `CHROMIUM_PATH` to use a custom executable). It imports two synthetic 50,000-event traces, warms up for five frames, then scrubs for 60 frames. It reports the input handler time and the interval between animation frame callbacks. Compare the same browser, machine and display settings across revisions. Handler time alone misses SVG rasterization costs.
 
 ## Motivation
 

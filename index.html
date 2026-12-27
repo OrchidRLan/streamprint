@@ -6,16 +6,21 @@
 <style>
 *{box-sizing:border-box}body{background:#f6f5ef;color:#20211e;font:16px Arial,sans-serif;margin:0}main{width:min(1120px,92%);margin:auto;padding:28px 0}header,footer,.bar,.tools,.info{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header,footer,.mono,button,.upload{font:12px ui-monospace,monospace;letter-spacing:.03em}header{border-bottom:1px solid;padding-bottom:14px}header b{font-size:15px}h1{font-size:clamp(45px,7vw,95px);letter-spacing:-.077em;line-height:1;margin:32px 0 12px}p{line-height:1.45;margin:8px 0 24px;color:#545550}button,.upload{background:transparent;border:1px solid #a5a69f;padding:10px 15px;border-radius:24px;cursor:pointer;color:inherit}button:hover,.upload:hover,.upload:focus-within{border-color:black;background:white}#play{background:#21221e;color:white;min-width:100px}input[type=range]{flex:1;min-width:80px;accent-color:#222}input[type=file]{position:absolute;opacity:0;width:1px;height:1px}.bar{border-block:1px solid #b7b7ad;padding:12px 0}.row{border-bottom:1px solid #b7b7ad;padding:18px 0 6px}.info strong{font-size:22px;letter-spacing:-.04em}.stats{display:flex;gap:24px;font:13px ui-monospace,monospace}.stats b{color:var(--ink)}svg{display:block;width:100%;height:160px}footer{margin-top:20px;line-height:1.6}.tools{gap:7px}#error{color:#a42303}#summary{font-weight:600;color:#222}output{min-width:68px}
 @media(max-width:700px){.stats{width:100%;gap:4px;justify-content:space-between;font-size:11px}.info strong{font-size:19px}svg{height:140px}.tools{width:100%}.bar{gap:8px}main{padding:16px 0}header{font-size:10px}button,.upload{padding:9px 12px}}
+.readout{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;min-height:36px;margin:4px 0;font:12px ui-monospace,monospace}
+.readout b,.readout button{color:var(--ink)}
+.readout button{padding:8px 0;border:0;border-radius:0;letter-spacing:normal}
+.readout button:hover{text-decoration:underline;background:transparent}
+@media(max-width:700px){.info .stats{order:3;flex-wrap:wrap}.readout,.readout button{font-size:11px}.readout button{min-height:40px}}
 </style>
 <main>
 <header><b>▥ Streamprint</b><span>01 / STREAM TIMING LAB</span></header>
 <h1>Where did it stall?</h1>
 <p id="summary" aria-live="polite"></p>
-<div class="bar"><button id="play">▶ Replay</button><input id="time" type="range" min="0" aria-label="Playback position in milliseconds"><output id="clock"></output>
+<div class="bar"><button id="play">▶ Replay</button><input id="time" type="range" min="0" aria-label="Playback position in milliseconds"><output id="clock" aria-live="off"></output>
 <div class="tools"><button id="reset">Demo pair</button><button id="save">↓ Save SVG</button></div></div>
 <div id="error" role="alert"></div>
 <div id="rows"></div>
-<footer><span>Each stroke = one visible text chunk · Height ∝ √code points<br>Shaded interval = longest gap between chunks</span><span>Local only / No uploads</span></footer>
+<footer><span>Strokes show chunk size · Dense columns show the largest chunk<br>Shading marks the longest pause between arrivals</span><span>Local only / No uploads</span></footer>
 <p>Demo A and B use the same synthetic text over local HTTP. B holds 42 chunks before releasing them. Import a JSON trace to replace either recording. Timing alone cannot identify the cause of a delay.</p>
 </main>
 <script src="examples/pair.js"></script><script src="metrics.js"></script><script src="view.js"></script>
