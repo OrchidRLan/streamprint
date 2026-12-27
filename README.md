@@ -6,13 +6,21 @@ Replay two streams side by side, or track a single response from app receipt to 
 
 **[Download the offline viewer ↓](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip)** · [中文上手指南](README.zh-CN.md) · [Reproduce the experiment](#where-did-the-pause-start) · [Capture a stream](#capture-your-own-http-stream) · [Measure UI delay](#is-text-waiting-inside-the-app) · [Check traces in CI](#check-traces-in-ci)
 
-![The UI hold recording at 812 ms. Twelve code points have arrived in the app and are waiting for a DOM update.](examples/preview.png)
+<p align="center">
+  <a href="examples/prints/server.svg"><img width="32%" src="examples/prints/server.svg" alt="Server hold. A wide empty arc on both rings, with no UI queue."/></a>
+  <a href="examples/prints/ui.svg"><img width="32%" src="examples/prints/ui.svg" alt="UI hold. Arrivals keep coming and converge on a single DOM write."/></a>
+  <a href="examples/prints/batches.svg"><img width="32%" src="examples/prints/batches.svg" alt="Repeated batching. Eighty-three arrivals form seven fans, one for each DOM write."/></a>
+</p>
+
+**Server hold · UI hold · Repeated batching** — Follow each line from an arrival on the outer ring to a DOM write on the inner ring. The same 48 code points produced the first two prints. [Make a print from your own recording](#make-a-timing-print).
 
 ## Try it offline
 
 Unzip the download and open **streamprint.html** in a browser. Everything runs in that one file. You can disconnect from the network. If you cloned the repo, open **index.html** instead.
 
 To reproduce the screenshot, open the **HTTP pair** menu and choose **UI hold**. Click halfway across **Flow**. At 812 ms, 12 code points are waiting. **Oldest wait** shows that the first of them has already waited 372 ms. The dark curves connect those arrivals to a later DOM write. Switch to **Backlog** at the same position, then choose **Jump to peak**. Compare **Server hold** at the midpoint. Its queue is empty because the text has yet to arrive.
+
+![The UI hold recording at 812 ms. Twelve code points have arrived in the app and are waiting for a DOM update.](examples/preview.png)
 
 For the original two-request comparison, choose **HTTP pair** and press **Replay**. Watch the orange row at about 1.0 s. It goes quiet, then many chunks land together near 2.1 s. Both rows share a millisecond axis. Choose **Jump to gap** to pause at the start of the longest gap, then **Resume** to watch it unfold. The counters include all arrivals at the current millisecond, even if strokes overlap. Stroke heights scale with the square root of Unicode code points and are capped for legibility. When there are more chunks than horizontal pixels, the viewer keeps the largest chunk per pixel column. Metrics and SVG exports use every arrival.
 
@@ -23,6 +31,23 @@ The HTTP pair comes from two local HTTP fixtures, one sending SSE and one sendin
 Tab to the timeline and use the arrow keys to move one millisecond at a time. Home and End jump to the boundaries. Press Enter on the timeline to pause and send the current time, both chunk counts and any waiting count to a screen reader. **Jump to gap** and **Jump to peak** send the same readout. On a touch screen, tap a chart to seek.
 
 Tab to **Import A** or **Import B** and press Enter to choose a JSON file. Importing a pair replaces both rows. A single trace replaces just the selected row and switches to independent comparison. If you see **Prior DOM commit** or **Prior app receipt**, the other row still comes from the previous pair. A failed import leaves the current recording intact.
+
+## Make a timing print
+
+Use **Save pair** to collect a receipt-to-commit recording, or try [the three gallery recordings](examples) with Node.js 22+ from the repo root. The generator runs offline with no dependencies. The SVG uses system fonts.
+
+```sh
+mkdir -p .local
+node print.js examples/loopback/server.json > .local/server.svg
+node print.js examples/loopback/ui.json > .local/ui.svg
+node print.js examples/ui-batching.json > .local/batches.svg
+```
+
+The [generator](shared/print.js) writes a 1080 × 1350 vector illustration to stdout. Use `-` to read JSON from stdin. A single HTTP capture lacks a DOM track, so the generator requires a paired recording. The SVG contains timing geometry and summary statistics. Review it before sharing.
+
+Time starts just to the right of the opening at the top and runs clockwise. Both rings use the same clock. A straight radius means arrival and commit happened within the same millisecond. A sweeping curve shows how long the text waited. Repeated fans reveal batching. Larger dots combine displayed positions with identical timestamps.
+
+The rim shows the largest queue in each of 288 equal time intervals, scaled to that recording’s peak. The center reports p95 wait. All statistics use the full recording. Each print follows up to 128 code points sampled by text position, including the longest wait. Lines with identical endpoints overlap.
 
 ## Where did the pause start?
 

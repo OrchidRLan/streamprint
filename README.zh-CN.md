@@ -1,6 +1,6 @@
 # Streamprint · 定位流式输出中的停顿
 
-[下载离线版](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip) · [English](README.md) · [示例数据](examples/loopback) · [在项目里接入](README.md#instrument-an-app)
+[下载离线版](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip) · [English](README.md) · [生成时间盘海报](#生成时间盘海报) · [示例数据](examples/loopback) · [在项目里接入](README.md#instrument-an-app)
 
 **浏览器有 846 毫秒没更新文字。这段时间里，应用还在收到新内容吗？**
 
@@ -17,6 +17,26 @@ Streamprint 把同一段文字的两个时间点连起来。蓝点表示应用�
 3. 换到 **Server hold**，再看第 812 毫秒。页面同样停住了，但应用此时只收到了 12 个码点，已经全部写入页面。队列里没有文字可供显示。
 
 **只用键盘也可以看。** 用 Tab 选中时间轴，Home 和 End 跳到两端。按回车暂停，并让读屏软件获取当前时刻、两行的块数和等待量。**Save SVG** 导出图，**Save pair** 导出同一次录制的两条时间线。
+
+## 生成时间盘海报
+
+<p align="center">
+  <a href="examples/prints/server.svg"><img width="32%" src="examples/prints/server.svg" alt="服务端暂缓发送，内外圈同时出现大段空白。"/></a>
+  <a href="examples/prints/ui.svg"><img width="32%" src="examples/prints/ui.svg" alt="应用暂缓更新，外圈文字仍在到达，曲线汇向内圈的同一个点。"/></a>
+  <a href="examples/prints/batches.svg"><img width="32%" src="examples/prints/batches.svg" alt="定期批量更新，83 次接收在内圈汇成七次写入。"/></a>
+</p>
+
+从顶部缺口的右侧开始，沿顺时针方向读。外圈的黄绿点表示应用收到文字，内圈的橙点表示写入页面。左图里，服务端暂缓发送，两圈同时留白。中图里，文字仍在到达，许多条线弯向同一次写入。右图里，应用分七批写入，留下七组扇形。
+
+最外侧的青色短线把整段时间等分为 288 份，每一份显示该时段内的最大积压量。各图按自身峰值缩放。中心数字是应用内等待时间的 p95。图上最多选取 128 个码点连线，保留等待最久的一个。统计值使用完整记录。
+
+在仓库根目录用 Node.js 22 或以上版本运行以下命令。也可以把输入文件换成 **Save pair** 导出的 JSON。生成的 1080 × 1350 SVG 可在浏览器中直接打开。
+
+```sh
+mkdir -p .local
+node print.js examples/loopback/ui.json > .local/ui.svg
+node print.js examples/ui-batching.json > .local/batches.svg
+```
 
 ## 在终端核对
 
