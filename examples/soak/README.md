@@ -11,7 +11,7 @@ Each dot is one request’s **longest gap between text arrivals**. Read horizont
 | Steady SSE | 26 ms | 27 ms | 28 ms | 29 ms | 87 ms | 2 / 1,000 |
 | Held NDJSON | 1,029 ms | 1,032 ms | 1,034 ms | 1,034 ms | 1,035 ms | 1,000 / 1,000 |
 
-The [example CI budget](../../README.md#check-traces-in-ci) would have flagged steady runs 417 and 807, with gaps of 87 and 70 ms. Raising the limit to 200 ms would have flagged only the deliberately held streams in this sample. Try both limits against the same data before choosing a budget for your environment. A gap alone cannot identify the cause.
+The [example CI budget](../../GUIDE.md#check-traces-in-ci) would have flagged steady runs 417 and 807, with gaps of 87 and 70 ms. Raising the limit to 200 ms would have flagged only the deliberately held streams in this sample. Try both limits against the same data before choosing a budget for your environment. A gap alone cannot identify the cause.
 
 ## Reproduce the comparison offline
 
@@ -24,7 +24,7 @@ mkdir -p .local
 node tools/soak.js examples/soak/pairs.ndjson --try-gap-ms 50 --svg > .local/streamprint-gaps.svg
 ```
 
-`--try-gap-ms N` counts requests strictly over N milliseconds. Equality passes, as in `report.js --max-gap-ms N`. This is a retrospective count. Exceeding a trial limit leaves the summary command’s exit status at 0. Use the [report CLI](../../README.md#check-traces-in-ci) to enforce a limit in CI.
+`--try-gap-ms N` counts requests strictly over N milliseconds. Equality passes, as in `report.js --max-gap-ms N`. This is a retrospective count. Exceeding a trial limit leaves the summary command’s exit status at 0. Use the [report CLI](../../GUIDE.md#check-traces-in-ci) to enforce a limit in CI.
 
 Percentiles use nearest rank over one maximum per request. At p95 the value is the 950th smallest of the 1,000 maxima for that track. The first wait for text is excluded.
 

@@ -73,8 +73,8 @@ node align.js examples/stages/ui-writes.json examples/stages/ui.json --point 13
 
 Use the **same response** in both files. Text must be appended unchanged and in order. Streamprint rejects different totals, but timing data alone cannot detect equal-length edits or two unrelated responses of the same length.
 
-1. Use the [server recorder](../../README.md#record-server-writes) to create a [single trace](reader-writes.json). Each event holds elapsed milliseconds on the server clock and the number of visible Unicode code points in the write. Exclude SSE framing, JSON syntax and non-text events. See [the local server](../../tools/loopback.js).
-2. Supply the app's [receipt and DOM recording](../../README.md#instrument-an-app) as the second file. A single receipt trace also works. In that case the output omits UI wait. Use `-` for either file to read from stdin.
+1. Use the [server recorder](../../GUIDE.md#record-server-writes) to create a [single trace](reader-writes.json). Each event holds elapsed milliseconds on the server clock and the number of visible Unicode code points in the write. Exclude SSE framing, JSON syntax and non-text events. See [the local server](../../tools/loopback.js).
+2. Supply the app's [receipt and DOM recording](../../GUIDE.md#instrument-an-app) as the second file. A single receipt trace also works. In that case the output omits UI wait. Use `-` for either file to read from stdin.
 3. Pick a one-based position with `--point N`. Omit it to select the earliest point with the largest absolute shift or UI wait, whichever is larger. Use `--json` for the selected point, extrema and final shift. Use `--svg` for a single-file chart.
 
 ```sh
@@ -110,7 +110,7 @@ By position 48 the shift is just −1 ms. The failure points to the earlier peak
 | Reader hold | +802 ms | 0 ms | 1 · shift |
 | UI hold | +1 ms | 814 ms | 1 · UI wait |
 
-These limits describe how closely the app follows the server. A server pause can pass both. Keep a [separate gap check](../../README.md#check-traces-in-ci) if you also need smooth output. A negative shift can signal catch-up after an unusually late first receipt. The absolute check counts either direction. Choose thresholds from repeated runs on your own system.
+These limits describe how closely the app follows the server. A server pause can pass both. Keep a [separate gap check](../../GUIDE.md#check-traces-in-ci) if you also need smooth output. A negative shift can signal catch-up after an unusually late first receipt. The absolute check counts either direction. Choose thresholds from repeated runs on your own system.
 
 Add `--json` for `status` and `checks`. Each check includes `limitMs`, the nonnegative `actualMs`, the earliest `point` at that peak, and its `status`. The shift check also includes signed `shiftMs`. Equality passes. Asking for UI wait with a receipt-only file yields `unavailable`, null measurement and position, and exit 2 even if the shift also failed. Invalid arguments or input exit 2 without a report. Export `--svg` separately.
 
@@ -147,7 +147,7 @@ npx playwright install --only-shell chromium
 node tools/loopback.js --stages
 ```
 
-Repeat with `node tools/loopback.js --messages --stages` for [Messages](../../README.md#repeat-with-anthropic-messages), or `node tools/loopback.js --responses --stages` for [Responses](../../README.md#check-openai-responses-snapshots). The three fixtures send the same visible text with different surrounding events. Compare each app recording with the writes from its own request.
+Repeat with `node tools/loopback.js --messages --stages` for [Messages](../../GUIDE.md#repeat-with-anthropic-messages), or `node tools/loopback.js --responses --stages` for [Responses](../../GUIDE.md#check-openai-responses-snapshots). The three fixtures send the same visible text with different surrounding events. Compare each app recording with the writes from its own request.
 
 The [AI SDK experiment](ai-sdk) runs the same schedule through the SDK’s UI serializer. The Node handler issues 25 separate writes when the server hold ends. Compare that burst with the single grouped write in the other three fixtures. In the saved Chat and SDK examples all 25 callbacks landed at the same browser timestamp.
 

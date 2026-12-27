@@ -1,22 +1,24 @@
 # Streamprint · 定位流式输出中的停顿
 
-[下载离线版](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip) · [English](README.md) · [生成时间盘海报](#生成时间盘海报) · [示例数据](examples/loopback) · [在项目里接入](README.md#instrument-an-app)
+[下载离线版](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip) · [English](README.md) · [生成时间盘海报](#生成时间盘海报) · [接入自己的项目](#换成自己的数据) · [开发指南](GUIDE.md)
 
 **浏览器有 846 毫秒没更新文字。这段时间里，应用还在收到新内容吗？**
 
 Streamprint 把同一段文字的两个时间点连起来。蓝点表示应用收到文字，橙点表示应用把文字写入页面。沿着线看，就能找出哪些文字已经到了，却还在等待显示。
 
-想看真实模型的输出节奏，解压后用浏览器打开 **streamprint.html**，从 **HTTP pair** 菜单选 **CPU model**。[本地推理实验](examples/stories)把同一条生成流送到两个页面元素。逐块追加写了 256 次，按帧合并只写了 [6 次](examples/stories/frame.svg)。两边最终文字完全相同。
+打开离线版，选 **UI hold**，点击 **Flow** 图中央。下图里，12 个码点还在等页面更新。选择 **Poster → Play 4 s**，就能把这次等待变成一张[四秒动态海报](examples/prints)。
 
-想追踪同一个字从服务端写出到页面更新的过程，点右上角的 **Compare clocks**。选中第 13 个码点，切换 **Reader hold** 和 **UI hold**，观察[等待发生在哪个环节](#两端时钟没有同步怎么对照)。
+[![UI hold 录制停在第 812 毫秒，12 个码点已到达应用，仍在等待写入页面](examples/loopback/flow.png)](examples/preview.png)
 
-![UI hold 录制停在第 812 毫秒，12 个码点已到达应用，仍在等待写入页面](examples/preview.png)
+- **看真实模型的输出节奏** · 从 **HTTP pair** 菜单选 **CPU model**。[本地推理实验](#在本机跑一次小模型)把同一条生成流送到两个页面元素。逐块追加写了 256 次，按帧合并只写了 [6 次](examples/stories/frame.svg)。两边最终文字完全相同。
+- **定位停顿** · 点右上角的 **Compare clocks**。选中第 13 个码点，切换 **Reader hold** 和 **UI hold**，观察[等待发生在哪个环节](#两端时钟没有同步怎么对照)。
+- **做自动检查** · 用[本地示例](#在终端核对)核对时间，设置接收和写入的等待上限，或[生成 GitHub Issue 报告](#给-github-issue-附上测量结果)。
 
 ## 试着停在第 812 毫秒
 
 解压后用浏览器打开 **streamprint.html**。如果已经克隆仓库，直接打开 **index.html**。下面的录制都在文件里，断网也能看。
 
-我们用 Chromium、WebKit 和 Firefox 检查了桌面和模拟触屏环境，覆盖了 320 像素宽的竖屏和横屏切换。[兼容性测试](README.md#check-webkit-and-firefox)没有使用实体手机。手机打开本地 HTML 和保存图片的方式可能因系统而异。
+我们用 Chromium、WebKit 和 Firefox 检查了桌面和模拟触屏环境，覆盖了 320 像素宽的竖屏和横屏切换。[兼容性测试](GUIDE.md#check-webkit-and-firefox)没有使用实体手机。手机打开本地 HTML 和保存图片的方式可能因系统而异。
 
 1. 打开 **HTTP pair** 下拉菜单，选 **UI hold**。点击 **Flow** 图中央，选中时间轴后可用方向键逐毫秒微调。到 **812 ms** 时，A 行收到了 24 个文本块，B 行只写入了 12 次。这个例子里，每个收到的块恰好包含一个 Unicode 码点。
 2. 看图中的深色曲线。12 个码点还在等同一次页面更新。旁边的 **Oldest wait** 显示，其中最早收到的那个已经等了 372 ms。切到 **Backlog** 能看到等待数量随时间变化。点 **Jump to peak**，在第 1,218 毫秒积压达到 24 个码点。
@@ -88,7 +90,7 @@ node report.js examples/loopback/ui.json --max-gap-ms 200 --max-ui-p95-ms 200
 | Server hold | 848 ms | 848 ms | 0 ms | `--max-gap-ms` |
 | UI hold | 35 ms | 846 ms | 747 ms | `--max-ui-p95-ms` |
 
-p95 按码点计算。第二次录制里，至少 95% 的码点在收到后的 747 ms 内写入了页面。即使指定了快照时间，阈值检查仍覆盖整份录制。详见[命令行参数和退出码](README.md#check-traces-in-ci)。
+p95 按码点计算。第二次录制里，至少 95% 的码点在收到后的 747 ms 内写入了页面。即使指定了快照时间，阈值检查仍覆盖整份录制。详见[命令行参数和退出码](GUIDE.md#check-traces-in-ci)。
 
 ### 接收端出现空档，服务端也停了吗？
 
@@ -239,9 +241,9 @@ node tools/stories/run.js --repeat 12
 
 - **只有浏览器时**，点 **Run UI demo**，当前标签页会逐个接收合成文字，每 12 个码点批量写入一次。保持标签页可见，观察这台设备上的实际计时。
 - **已有两份独立请求的记录时**，分别用 **Import A** 和 **Import B** 载入，比较首次到达和最长停顿。两次独立请求无法计算同一段文字在应用里的等待时间。
-- **测自己的前端**时，参考[记录器示例](README.md#instrument-an-app)，在应用收到文字时调用 `receive`，在实际追加到 DOM 后调用 `commit`。把 `finish()` 的结果保存为 JSON，再用任一导入按钮载入。配对依赖文字顺序，请在 Markdown 重写、替换或删减之前记录。
-- **测自己的 Node.js 服务端**时，每次请求创建一个 [`createWriteRecorder()`](README.md#record-server-writes)。在 `res.write` 返回后、等待 `drain` 之前调用 `mark(visibleText)`。只传本次写出的可见文字。若一次写出多段，先拼接，再标记一次。格式、时钟或长度异常时，`mark` 返回 false，录制失效，响应仍可继续。只在流正常结束后调用 `finish()`，捕获录制错误，成功时把返回值保存为 JSON。
-- **测模型接口**时，[HTTP 探针](README.md#capture-your-own-http-stream)支持 Ollama chat 和 generate、Chat Completions、OpenAI Responses 和 Anthropic Messages。远程服务会收到请求内容，可能产生费用。使用可信的服务地址，并先确认数据保留规则。
+- **测自己的前端**时，参考[记录器示例](GUIDE.md#instrument-an-app)，在应用收到文字时调用 `receive`，在实际追加到 DOM 后调用 `commit`。把 `finish()` 的结果保存为 JSON，再用任一导入按钮载入。配对依赖文字顺序，请在 Markdown 重写、替换或删减之前记录。
+- **测自己的 Node.js 服务端**时，每次请求创建一个 [`createWriteRecorder()`](GUIDE.md#record-server-writes)。在 `res.write` 返回后、等待 `drain` 之前调用 `mark(visibleText)`。只传本次写出的可见文字。若一次写出多段，先拼接，再标记一次。格式、时钟或长度异常时，`mark` 返回 false，录制失效，响应仍可继续。只在流正常结束后调用 `finish()`，捕获录制错误，成功时把返回值保存为 JSON。
+- **测模型接口**时，[HTTP 探针](GUIDE.md#capture-your-own-http-stream)支持 Ollama chat 和 generate、Chat Completions、OpenAI Responses 和 Anthropic Messages。远程服务会收到请求内容，可能产生费用。使用可信的服务地址，并先确认数据保留规则。
 
 如果本机已经启动 Ollama，可以把下面的模型名换成已安装的模型。命令成功后，在离线版用 **Import A** 打开录制。再次采集时换一个新文件名，用 **Import B** 打开第二份。
 
@@ -256,7 +258,7 @@ node probe.js http://127.0.0.1:11434/api/chat llama3.2 --out .local/a.json
 
 **看到结束标记时，回答也可能已被截断。** 即使最后一条事件是 `[DONE]` 或 `done: true`，只要 [Chat Completions](https://developers.openai.com/api/docs/guides/streaming-responses#chat-completions) 的第 0 个选项或 [Ollama](https://github.com/ollama/ollama/blob/main/llm/server.go#L250-L267) 明确报告 `length`，探针都会以退出码 1 结束，标准输出为空。Chat Completions 返回 `content_filter` 也会失败。请先确认探针运行成功，再导入 JSON。可用 `node tools/check-http.js` 在本机核验这些情况。
 
-部分兼容服务只发送文字增量和 `[DONE]`，既没有声明 `chat.completion.chunk`，也没有给出 `finish_reason` 字段。探针接受这种简化格式，但无法核实停止原因。详见[各协议的结束条件](README.md#reader-behavior)。
+部分兼容服务只发送文字增量和 `[DONE]`，既没有声明 `chat.completion.chunk`，也没有给出 `finish_reason` 字段。探针接受这种简化格式，但无法核实停止原因。详见[各协议的结束条件](GUIDE.md#reader-behavior)。
 
 **增量里少了一段文字，结束事件还能正常到达吗？** 可以。例如 [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/streaming-events) 只传来了 `a`，最终快照却是 `a🍵`。探针会拒绝这次录制，因为无法知道第二个码点何时到达。有完整的 `output_index` 和 `content_index` 时，探针按段核对码点数。缺少索引时，仍可用带类型的最终输出核对总数。省略快照会限制核对范围，等长替换也无法靠长度识别。
 
@@ -289,7 +291,7 @@ node tools/loopback.js --ai-sdk
 
 运行 `node tools/loopback.js --help` 查看选项。实验会打印协议、对照组数和保存方式。选项拼错、重复或相互冲突时，命令会在启动服务前以退出码 2 停止。
 
-要检查 [Responses 的重复快照](README.md#check-openai-responses-snapshots)，运行 `node tools/loopback.js --responses --stages`。本机服务依次发送 48 个合成码点，随后在四种结束事件里重复整段文字。Chromium 会检查页面最终只写入这 48 个码点。另可运行 `node tools/check-http.js`，确认遗漏增量或最终长度冲突时不会留下录制文件。
+要检查 [Responses 的重复快照](GUIDE.md#check-openai-responses-snapshots)，运行 `node tools/loopback.js --responses --stages`。本机服务依次发送 48 个合成码点，随后在四种结束事件里重复整段文字。Chromium 会检查页面最终只写入这 48 个码点。另可运行 `node tools/check-http.js`，确认遗漏增量或最终长度冲突时不会留下录制文件。
 
 打开命令打印的目录，查看 `comparison.svg`，或把 JSON 导入离线查看器。带 `--stages` 的实验可在 **Compare clocks** 里同时选中同一组的两份文件，例如 `reader-writes.json` 和 `reader.json`。每次实测的时间会随机器负载变化。
 
