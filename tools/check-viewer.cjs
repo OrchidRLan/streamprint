@@ -158,10 +158,12 @@ async function check(browser, width) {
   assert.deepEqual(JSON.parse(await download('#json')),fixture)
   // Use the native keyboard path. A re-render must not discard the active
   // file picker or send the next Tab back to the start of the document.
+  // Register before the focus round trips, so Chromium has enabled chooser
+  // interception before Enter triggers the native dialog.
+  const chooser = page.waitForEvent('filechooser')
   await page.focus('#json')
   await page.keyboard.press('Tab')
   assert.equal(await focused(),'import0')
-  const chooser = page.waitForEvent('filechooser')
   await page.keyboard.press('Enter')
   await (await chooser).setFiles({
     name:'private.json',mimeType:'application/json',
