@@ -83,6 +83,18 @@ node report.js examples/loopback/ui.json --max-gap-ms 200 --max-ui-p95-ms 200
 
 p95 按码点计算。第二次录制里，至少 95% 的码点在收到后的 747 ms 内写入了页面。即使指定了快照时间，阈值检查仍覆盖整份录制。详见[命令行参数和退出码](README.md#check-traces-in-ci)。
 
+### 第一批文字等了多久才写入页面？
+
+两次写入之间的间隔无法反映首次写入前的等待。用[这份浏览器录制](examples/ui-batching.json)试一下。
+
+```sh
+node report.js examples/ui-batching.json --at-ms 200 --max-first-ms 200 --max-first-commit-ms 200
+```
+
+应用在 30 ms 时收到第一批文字，接收检查通过。到 200 ms 时，已有 6 个码点在等，最早的等了 170 ms。应用直到 384 ms 才首次写入 DOM，因此第二项检查超限。
+
+把录制导入任意一行，在 **First DOM write** 下查看从开始录制到接收文字的 30 ms（蓝色），以及文字在应用中等待的 354 ms（橙色）。JSON 的 `firstWrite` 里分别用 `receiptMs`、`waitMs` 表示这两段时间，总和为 `commitMs`。浏览器实际绘制文字的时间可能更晚。
+
 ### 先试算阈值会触发多少次
 
 在 [1,000 轮本机 HTTP 对照](examples/soak)中，每轮同时发起两个请求。第一条流每隔 24 ms 安排一次发送，第二条故意暂存 42 个块。若把最长接收间隔的上限定为 50 ms，第一条有 2 轮超限，第二条有 1,000 轮超限。即便最慢的那次间隔达到 87 ms，第一条流仍然收齐了全部 120 个块。

@@ -320,6 +320,12 @@ function snapshotTime(position) {
 function showDiagnosis() {
   $('diagnosis').hidden = !paired
   if (!paired) return
+  const {receiptMs,waitMs,commitMs} = firstWrite(paired)
+  $('firstTime').textContent = ms(commitMs)
+  $('firstReceipt').textContent = ms(receiptMs)+' to receipt'
+  $('firstWait').textContent = '+ '+ms(waitMs)+' in app'
+  $('firstStrip').hidden = !commitMs
+  $('firstFill').style.width = (commitMs ? 100 * receiptMs / commitMs : 0)+'%'
   const gap = longestDomGap(paired)
   $('gapStrip').hidden = !gap
   $('gapTitle').textContent = gap ? 'Longest DOM gap' : 'DOM writes'

@@ -15,6 +15,8 @@ The longest gap between DOM writes was **846 ms** (406 ms to 1252 ms). The app h
 | Receipt | 48 | 48 | 36 ms | 1623 ms | 35 ms |
 | DOM write | 24 | 48 | 36 ms | 1623 ms | 846 ms |
 
+First DOM write at **36 ms** · 36 ms to first receipt + 0 ms in the app
+
 Receipt to DOM write per code point · p95 747 ms · max 812 ms
 
 Queue · peak of 24 code points · nonempty for 812 ms

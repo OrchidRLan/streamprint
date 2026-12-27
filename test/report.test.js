@@ -26,14 +26,56 @@ test('stdin emits a summary without raw arrivals, text or input metadata', () =>
 
 test('limits are inclusive and the receipt and commit gaps are independent', () => {
   const {status,stdout} = run(['examples/ui-batching.json','--json',
-    '--max-first-ms','30','--max-gap-ms=33','--max-commit-gap-ms','388',
+    '--max-first-ms','30','--max-first-commit-ms','384','--max-gap-ms=33','--max-commit-gap-ms','388',
     '--max-ui-p95-ms','352','--max-ui-wait-ms','357'])
   assert.equal(status,0)
   const result = JSON.parse(stdout)
   assert.equal(result.status,'pass')
-  assert.equal(result.checks.length,5)
+  assert.equal(result.checks.length,6)
   assert(result.checks.every(c => c.actualMs === c.limitMs && c.status === 'pass'))
+  assert.deepEqual(result.firstWrite,{receiptMs:30,waitMs:354,commitMs:384})
   assert.deepEqual(result.ui, {p95Ms:352,maxMs:357,peakCodePoints:12,peakAtMs:383,nonemptyMs:2437})
+})
+
+test('startup can exceed a budget even when every receipt, gap and wait check passes', () => {
+  const pair = JSON.stringify({version:1,kind:'receipt-commit',
+    received:[[80,1],[150,150],[200,50]],committed:[[150,151],[200,50]]})
+  const {status,stdout} = run(['-','--json','--at-ms','100','--max-first-ms','100',
+    '--max-first-commit-ms','100','--max-gap-ms','100','--max-commit-gap-ms','100',
+    '--max-ui-p95-ms','100','--max-ui-wait-ms','100'],pair)
+  assert.equal(status,1)
+  const report = JSON.parse(stdout)
+  assert.deepEqual(report.firstWrite,{receiptMs:80,waitMs:70,commitMs:150})
+  assert.equal(report.at.committed.chunks,0)
+  assert.equal(report.at.oldestWaitMs,20)
+  assert.equal(report.ui.p95Ms,0)
+  assert.deepEqual(report.checks.filter(c=>c.status !== 'pass'),[
+    {name:'max-first-commit-ms',limitMs:100,actualMs:150,status:'fail'}
+  ])
+  assert.match(run(['-'],pair).stdout,/First DOM write at 150 ms · 80 ms to first receipt \+ 70 ms in the app/)
+})
+
+test('first write is measurable for a lone write at zero and unavailable for receipt-only traces', () => {
+  const args = ['-','--json','--max-first-commit-ms','0']
+  const zero = run(args,JSON.stringify({version:1,kind:'receipt-commit',received:[[0,1]],committed:[[0,1]]}))
+  assert.equal(zero.status,0)
+  assert.deepEqual(JSON.parse(zero.stdout).firstWrite,{receiptMs:0,waitMs:0,commitMs:0})
+  const missing = run(args,single)
+  assert.equal(missing.status,2)
+  const report = JSON.parse(missing.stdout)
+  assert(!('firstWrite' in report))
+  assert.deepEqual(report.checks,[{name:'max-first-commit-ms',limitMs:0,actualMs:null,status:'unavailable'}])
+})
+
+test('a first-write failure can be replayed from Markdown with a pre-write snapshot', () => {
+  const input = readFileSync(root+'examples/ui-batching.json','utf8')
+  const result = run(['-','--markdown','--max-first-commit-ms=0200','--at-ms','200'],input)
+  assert.equal(result.status,1)
+  assert.match(result.stdout,/First DOM write at \*\*384 ms\*\* · 30 ms to first receipt \+ 354 ms in the app/)
+  assert.match(result.stdout,/Waiting · 6 code points · oldest wait 170 ms/)
+  const flags = result.stdout.match(/node report\.js trace\.json (.+)/)[1].split(' ')
+  assert.deepEqual(flags,['--markdown','--at-ms','200','--max-first-commit-ms','200'])
+  assert.equal(run(['-',...flags],input).stdout,result.stdout)
 })
 
 test('report all violations together and keep JSON on stdout for CI', () => {
@@ -69,6 +111,8 @@ test('malformed input, invalid limits and missing files never echo private value
     [['-','--markdown'],'{"private-input":'],
     [['-','--markdown','--json'],single],
     [['-','--markdown','--max-ui-wait-ms=private-input'],single],
+    [['-','--markdown','--max-first-commit-ms=private-input'],single],
+    [['-','--max-first-commit-ms','0','--max-first-commit-ms','1'],single],
     [['-'],Buffer.from([0xff])],
     [['-'],'{"version":1,"events":[["private-input",1]]}'],
     [['-','--max-gap-ms','-1'],single],

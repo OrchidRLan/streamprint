@@ -152,20 +152,31 @@ html:has(#posterDialog[open]){overflow:hidden}
   #posterDownloads button{min-width:56px}
   #posterDownloads span{display:none}
 }
-#diagnosis:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 40px;align-items:center;padding:20px 0;border-bottom:1px solid #b7b7ad}
+#diagnosis:not([hidden]){display:grid;grid-template-columns:235px minmax(0,1fr) auto;gap:18px 36px;padding:20px 0;border-bottom:1px solid #b7b7ad}
 #diagnosis h2{margin:0;font-size:20px;letter-spacing:-.04em}
-#gapHead{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 14px}
-#gapRange{color:#a8380f}
-#gapLine{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-top:10px;font-size:14px;line-height:1.45}
+#firstHead,#gapHead{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 14px}
+#firstTime,#firstWait,#gapRange{color:#a8380f}
+#firstLine,#gapLine{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:10px;font-size:14px;line-height:1.45}
+#firstReceipt{color:#234ad8}
+#firstFill{height:100%;background:#234ad8}
+#firstStrip:not([hidden]){background:#c34215}
+#gapLine{justify-content:space-between;column-gap:16px}
 #gapWait{color:#075f55}
 #gapCounts{color:#50514b;text-wrap:balance}
-#gapStrip{height:6px;margin-top:7px;background:#dcded6}
+#firstStrip,#gapStrip{height:6px;margin-top:7px;background:#dcded6}
 #gapFill{height:100%;margin-left:auto;background:#075f55}
 #reportTools{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
-#reportHint{color:#50514b;font:12px/1.55 ui-monospace,monospace;font-variant-numeric:tabular-nums;min-width:25ch}
+#reportHint{color:#50514b;font:12px/1.55 ui-monospace,monospace;font-variant-numeric:tabular-nums}
 #reportTime{display:block;color:#20211e}
 #markdown{background:#075f55;color:white;border-color:#075f55}
 #markdown:hover{background:#05453e}
+@media(min-width:951px){
+  #diagnosis>div{display:flex;flex-direction:column}
+  #firstLine,#gapLine{flex:1;flex-direction:column}
+  /* Reserve the longest snapshot label to keep the bars still during playback. */
+  #reportHint{min-width:25ch}
+  #reportTools{justify-content:center;align-items:end;text-align:right}
+}
 @media(max-width:950px){
   #diagnosis:not([hidden]){grid-template-columns:1fr}
   #reportTools{justify-content:start}
@@ -176,7 +187,7 @@ html:has(#posterDialog[open]){overflow:hidden}
   #markdown{padding-inline:10px}
   #reportHint{font-size:11px;min-width:0}
 }
-@media(forced-colors:active){#gapStrip{outline:1px solid CanvasText}#gapFill{forced-color-adjust:none;background:CanvasText}}
+@media(forced-colors:active){#firstStrip,#gapStrip{outline:1px solid CanvasText}#firstFill,#gapFill{forced-color-adjust:none;background:CanvasText}}
 #trialPanel:not([hidden]){width:100%;padding-bottom:12px;margin-bottom:5px;border-bottom:1px solid #d3d4cb}
 #trialLegend{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;line-height:1.45;margin:0 0 9px;font-size:12px}
 #trialTitle{color:#20211e}
@@ -260,7 +271,12 @@ html:has(#posterDialog[open]){overflow:hidden}
   <span id="queueStats"></span>
 </div>
 <div id="rows"></div>
-<section id="diagnosis" aria-labelledby="gapTitle" hidden>
+<section id="diagnosis" aria-label="DOM timing" hidden>
+  <div>
+    <div id="firstHead"><h2>First DOM write</h2><span id="firstTime" class="mono"></span></div>
+    <div id="firstLine"><b id="firstReceipt"></b><span id="firstWait"></span></div>
+    <div id="firstStrip" aria-hidden="true"><div id="firstFill"></div></div>
+  </div>
   <div>
     <div id="gapHead"><h2 id="gapTitle">Longest DOM gap</h2><span id="gapRange" class="mono"></span></div>
     <div id="gapLine"><b id="gapWait"></b><span id="gapCounts"></span></div>

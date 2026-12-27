@@ -1,3 +1,10 @@
+// Both tracks use the same clock. The first code point must be part of
+// the first write, even when a single write drains several arrivals.
+function firstWrite(pair) {
+  const [{first:receiptMs},{first:commitMs}] = pair.traces
+  return {receiptMs,waitMs:commitMs - receiptMs,commitMs}
+}
+
 // At millisecond resolution, arrivals at the next write are ambiguous.
 // Keep them separate from text known to have arrived during the gap.
 function longestDomGap(pair) {
@@ -31,6 +38,7 @@ function createReport({trace, pair}, checks = [], atMs) {
   }
   if (pair) {
     result.committed = track(pair.traces[1])
+    result.firstWrite = firstWrite(pair)
     result.domGap = longestDomGap(pair)
     result.ui = {
       p95Ms:pair.p95, maxMs:pair.max, peakCodePoints:pair.peak,
@@ -74,7 +82,9 @@ function reportMarkdown(result) {
     '| --- | ---: | ---: | ---: | ---: | ---: |', row('Receipt',result.received))
   if (result.ui) {
     const {p95Ms,maxMs,peakCodePoints,nonemptyMs} = result.ui
+    const {receiptMs,waitMs,commitMs} = result.firstWrite
     lines.push(row('DOM write',result.committed),'',
+      `First DOM write at **${ms(commitMs)}** · ${ms(receiptMs)} to first receipt + ${ms(waitMs)} in the app`, '',
       `Receipt to DOM write per code point · p95 ${ms(p95Ms)} · max ${ms(maxMs)}`, '',
       `Queue · peak of ${points(peakCodePoints)} · nonempty for ${ms(nonemptyMs)}`)
   }

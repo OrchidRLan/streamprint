@@ -7,17 +7,19 @@ Use - for standard input. Limits are inclusive, in whole milliseconds.
 Inspect all events through N ms with --at-ms. Limits still check the full trace.
 Use --markdown for a GitHub issue or --json for structured output.
 
-  --max-first-ms N      First visible receipt
-  --max-gap-ms N        Longest gap between receipts
-  --max-commit-gap-ms N Longest gap between DOM commits (paired only)
-  --max-ui-p95-ms N     Receipt-to-commit p95 by code point (paired only)
-  --max-ui-wait-ms N    Longest receipt-to-commit wait (paired only)
+  --max-first-ms N         Start to first visible receipt
+  --max-first-commit-ms N  Start to first DOM write (paired only)
+  --max-gap-ms N           Longest gap between receipts
+  --max-commit-gap-ms N    Longest gap between DOM commits (paired only)
+  --max-ui-p95-ms N        Receipt-to-commit p95 by code point (paired only)
+  --max-ui-wait-ms N       Longest receipt-to-commit wait (paired only)
 
 Exit 0: pass or no limits. Exit 1: limit exceeded.
 Exit 2: bad input, bad arguments or unavailable requested metric.`
 
 const limits = {
   'max-first-ms': r => r.received.firstMs,
+  'max-first-commit-ms': r => r.committed?.firstMs,
   'max-gap-ms': r => r.received.maxGapMs,
   'max-commit-gap-ms': r => r.committed?.maxGapMs,
   'max-ui-p95-ms': r => r.ui?.p95Ms,
@@ -60,7 +62,9 @@ function display(result) {
   const lines = [line('Receipt',result.received)]
   if (result.ui) {
     const {p95Ms,maxMs,peakCodePoints,nonemptyMs} = result.ui
+    const {receiptMs,waitMs,commitMs} = result.firstWrite
     lines.push(line('Commit ',result.committed),
+      `First DOM write at ${ms(commitMs)} · ${ms(receiptMs)} to first receipt + ${ms(waitMs)} in the app`,
       `UI wait  p95 ${ms(p95Ms)} · max ${ms(maxMs)} · peak backlog ${count(peakCodePoints,'code point')} · nonempty ${ms(nonemptyMs)}`)
   }
   if (result.domGap) {

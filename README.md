@@ -260,10 +260,19 @@ Choose limits for your own application. The example values illustrate the distin
 | Limit | Measurement |
 | --- | --- |
 | `--max-first-ms` | Time from recording start to first visible receipt |
+| `--max-first-commit-ms` | Time from recording start to first DOM write in a paired recording |
 | `--max-gap-ms` | Longest interval between visible receipts |
 | `--max-commit-gap-ms` | Longest interval between DOM writes in a paired recording |
 | `--max-ui-p95-ms` | Paired receipt-to-commit p95 across code points |
 | `--max-ui-wait-ms` | Longest paired receipt-to-commit wait |
+
+**How long until the first DOM write?** In [this browser recording](examples/ui-batching.json), the first text arrived at 30 ms and spent another 354 ms in the app. At 200 ms, six code points were already waiting. The first DOM write took 384 ms from recording start. That initial delay falls outside the intervals between writes.
+
+```sh
+node report.js examples/ui-batching.json --at-ms 200 --max-first-ms 200 --max-first-commit-ms 200
+```
+
+The receipt check passes and the first-write check fails. In the viewer, import the file into either row. **First DOM write** splits startup into time to receipt (blue) and time in the app (orange). JSON exposes the same numbers as `firstWrite.receiptMs`, `waitMs` and their sum `commitMs`. Screen paint can happen later.
 
 Use `-` for stdin and `--json` for a machine-readable summary. For example, to check a saved capture:
 
