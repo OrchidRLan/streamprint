@@ -425,34 +425,74 @@ for (const mode of ['flow','backlog']) {
 
 function download(name, content, type) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([content], {type}))
+  a.href = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], {type}))
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 
 const posterDialog = $('posterDialog')
+const pngButton = $('posterPng')
+
+// Prepare the bitmap before the click so the download stays inside the
+// user's gesture. A replaced preview must never enable a stale download.
+async function preparePng(svg,preview,name) {
+  const current = () => posterDialog.open && preview.isConnected
+  pngButton.disabled = true
+  pngButton.onclick = null
+  pngButton.setAttribute('aria-busy','true')
+  $('posterStatus').textContent = '1080 × 1350 px'
+  let url
+  try {
+    url = URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    if (!current()) return
+    const canvas = document.createElement('canvas')
+    canvas.width = 1080
+    canvas.height = 1350
+    canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+    const png = await new Promise(resolve => canvas.toBlob(resolve,'image/png'))
+    canvas.width = canvas.height = 0
+    if (!current()) return
+    if (!png || !png.size || png.type !== 'image/png') throw Error('PNG unavailable')
+    pngButton.onclick = () => download(name+'.png',png)
+    pngButton.disabled = false
+  } catch {
+    if (current()) $('posterStatus').textContent = 'PNG unavailable · Use SVG'
+  } finally {
+    if (url) URL.revokeObjectURL(url)
+    if (current()) pngButton.removeAttribute('aria-busy')
+  }
+}
+
 function previewPoster() {
   // Keep the exact SVG behind the preview. Only analyzed numbers reach
   // the renderer, never raw file contents, file names or extra metadata.
   const light = $('paper').checked
   const svg = renderDial(paired,light)
   const doc = new DOMParser().parseFromString(svg,'image/svg+xml')
-  $('posterPreview').replaceChildren(document.importNode(doc.documentElement,true))
-  const filename = light ? 'streamprint-paper.svg' : 'streamprint-night.svg'
-  $('posterSave').onclick = () => download(filename,svg,'image/svg+xml')
+  const preview = document.importNode(doc.documentElement,true)
+  $('posterPreview').replaceChildren(preview)
+  const name = light ? 'streamprint-paper' : 'streamprint-night'
+  $('posterSave').onclick = () => download(name+'.svg',svg,'image/svg+xml')
+  preparePng(svg,preview,name)
 }
 $('palette').onchange = previewPoster
 $('poster').onclick = () => {
   if (!paired) return
   if (frame) seek(+$('time').value)
-  previewPoster()
   posterDialog.showModal()
+  previewPoster()
 }
 $('posterClose').onclick = () => posterDialog.close()
 posterDialog.onclose = () => {
   if (posterDialog.open) return
   $('posterSave').onclick = null
+  pngButton.onclick = null
+  pngButton.disabled = true
+  pngButton.removeAttribute('aria-busy')
   $('posterPreview').replaceChildren()
 }
 posterDialog.onclick = event => {

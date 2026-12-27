@@ -111,12 +111,15 @@ html:has(#posterDialog[open]){overflow:hidden}
   position:relative;padding:26px;gap:20px 8px;border-left:1px solid #d6d6cd
 }
 #posterTitle{font-size:30px;letter-spacing:-.055em;margin:0 0 5px}
-.poster-meta,#posterGuide,#palette,#posterSave{grid-column:1/-1}
+.poster-meta,#posterGuide,#palette,#posterDownloads{grid-column:1/-1}
 .poster-meta span{font:12px ui-monospace,monospace;letter-spacing:.03em}
 #posterClose{position:absolute;right:17px;top:17px;width:44px;height:44px;font-size:23px;line-height:1;padding:0}
 #posterGuide{margin:0;font-size:15px}
-#posterSave{background:#101827;border-color:#101827;color:white;min-height:44px}
-#posterSave:hover{color:#deff63}
+#posterDownloads{display:flex;gap:8px}
+#posterDownloads button{min-height:44px;flex:1;padding-inline:6px;white-space:nowrap}
+#posterPng{background:#101827;border-color:#101827;color:white}
+#posterPng:hover:enabled{color:#deff63}
+#posterPng:disabled:not([aria-busy]){cursor:not-allowed}
 #palette{display:flex;padding:3px;gap:3px;border:1px solid #9b9e96;border-radius:28px}
 #palette label{flex:1;position:relative}
 #palette input{position:absolute;width:1px;height:1px;opacity:0}
@@ -133,14 +136,16 @@ html:has(#posterDialog[open]){overflow:hidden}
 }
 @media(max-width:480px),(max-width:660px) and (orientation:portrait){
   #posterDialog[open]{grid-template-columns:1fr;width:min(94vw,max(260px,calc(75vh - 158px)));width:min(94vw,max(260px,calc(75dvh - 158px)))}
-  .poster-panel{gap:8px;padding:12px;border-left:0;border-top:1px solid #d6d6cd}
+  .poster-panel{grid-template-columns:minmax(0,1fr) auto 44px;gap:8px;padding:12px;border-left:0;border-top:1px solid #d6d6cd}
   #posterTitle{font-size:22px;margin-bottom:2px}
-  .poster-meta{grid-area:1/1}
+  .poster-meta{grid-area:1/1/2/3}
   .poster-meta span{font-size:11px}
-  #posterClose{position:static;grid-area:1/2;justify-self:end}
+  #posterClose{position:static;grid-area:1/3;justify-self:end}
   #posterGuide{font-size:13px;line-height:1.35}
   #palette{grid-column:1}
-  #posterSave{grid-column:2;padding-inline:9px}
+  #posterDownloads{grid-column:2/4;gap:6px}
+  #posterDownloads button{min-width:56px}
+  #posterDownloads span{display:none}
 }
 </style>
 <main>
@@ -207,14 +212,17 @@ html:has(#posterDialog[open]){overflow:hidden}
     <button id="posterClose" aria-label="Close poster" autofocus>×</button>
     <div class="poster-meta">
       <h2 id="posterTitle">Timing poster</h2>
-      <span>1080 × 1350 · SVG</span>
+      <span id="posterStatus" role="status">1080 × 1350 px</span>
     </div>
     <p id="posterGuide">Read clockwise. Follow each arrival inward to its DOM write. Bars on the rim show the queue depth.</p>
     <div id="palette" role="radiogroup" aria-label="Poster palette">
       <label><input type="radio" name="palette" value="night" checked><span>Night</span></label>
       <label><input type="radio" name="palette" value="paper" id="paper"><span>Paper</span></label>
     </div>
-    <button id="posterSave" aria-label="Save SVG poster">↓ Save SVG</button>
+    <div id="posterDownloads">
+      <button id="posterSave" aria-label="Save SVG poster">↓ <span>Save </span>SVG</button>
+      <button id="posterPng" aria-label="Save PNG poster" disabled>↓ <span>Save </span>PNG</button>
+    </div>
   </div>
 </dialog>
 <script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="examples/stories/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/print.js"></script><script src="recorder.js"></script><script src="view.js"></script>

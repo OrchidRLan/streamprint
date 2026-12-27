@@ -7,11 +7,14 @@ How much longer does text wait when an app writes once per animation frame? A ti
 | [Immediate](immediate.json) | 256 | 2 ms | 92 ms | 0 ms | 0 ms |
 | [Once per frame](frame.json) | 6 | 14 ms | 97 ms | 15 ms | 18 ms |
 
-Both outputs contained the same 565 Unicode code points. The six fans show which arrivals were grouped together. The longest queue held 116 code points.
+Both outputs contained the same 565 Unicode code points. On the left, each straight line connects receipt and write in the same millisecond. On the right, six fans show which arrivals were grouped together. The longest queue held 116 code points.
 
 <p align="center">
-  <a href="frame.svg"><img width="480" src="frame.svg" alt="Six groups of text connect 128 sampled arrivals to six browser writes. The p95 wait was 15 milliseconds."/></a>
+  <a href="immediate-paper.png"><img width="48%" src="immediate-paper.png" alt="Per delta. Straight lines connect receipts and immediate writes, with zero milliseconds of measured wait."/></a>
+  <a href="frame.svg"><img width="48%" src="frame.svg" alt="Per frame. Curves connect 128 sampled arrivals to six browser writes. The p95 wait was 15 milliseconds."/></a>
 </p>
+
+[Per delta · Paper PNG](immediate-paper.png) · [Per frame · Night SVG](frame.svg). Each print ends at its final write. Use the viewer below to compare the policies on a shared clock.
 
 ## Inspect the 50 ms mark
 

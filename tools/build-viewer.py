@@ -43,9 +43,9 @@ def build():
         hashes.append(f"'sha256-{digest}'")
         html = html.replace(f'<script src="{name}"></script>', f"<script>{source}</script>")
 
-    # The standalone viewer needs only its inline scripts and styles.
+    # Rasterize only locally generated SVG blobs. Network sources remain blocked.
     policy = ("default-src 'none'; base-uri 'none'; form-action 'none'; "
-              "style-src 'unsafe-inline'; script-src " + " ".join(hashes))
+              "img-src blob:; style-src 'unsafe-inline'; script-src " + " ".join(hashes))
     charset = '<meta charset="utf-8">'
     if html.count(charset) != 1:
         raise ValueError("Missing unique charset declaration")

@@ -38,7 +38,9 @@ Tab to **Import A** or **Import B** and press Enter to choose a JSON file. Impor
 
 ## Make a timing print
 
-Choose a browser recording, run the UI demo or import a paired JSON file. Open **Poster**, pick **Night** or **Paper**, then choose **Save SVG** inside the preview. The poster covers the entire recording. Press Escape to return to the same moment. The main toolbar’s **Save SVG** still exports the diagnostic charts.
+Choose a browser recording, run the UI demo or import a paired JSON file. Open **Poster**, pick **Night** or **Paper**, then choose **PNG** for a 1080 × 1350 image or **SVG** for a scalable print. The poster covers the entire recording. Press Escape to return to the same moment. The main toolbar’s **Save SVG** still exports the diagnostic charts.
+
+The browser prepares the PNG locally from the same vector drawing. The PNG keeps the lettering as rendered on your device. If conversion fails, the SVG remains available. [See both formats in the CPU experiment](examples/stories#one-model-stream-two-dom-update-policies).
 
 **Poster** needs both receipt and commit times for the same text. The default **HTTP pair** compares two independent requests. Switch to **UI hold** to see the second print above.
 
@@ -295,7 +297,7 @@ The HTTP check runs the CLI against a loopback server and checks that synthetic 
 
 ### Rebuild the download
 
-The [builder](tools/build-viewer.py) uses only the Python 3 standard library. It embeds the demo and viewer scripts in `dist/streamprint.html`, then writes a ZIP with that single entry. The standalone document allows its embedded scripts by hash and blocks network connections. A fixed timestamp and file permissions make the archive reproducible.
+The [builder](tools/build-viewer.py) uses only the Python 3 standard library. It embeds the demo and viewer scripts in `dist/streamprint.html`, then writes a ZIP with that single entry. The standalone document allows its embedded scripts by hash, permits local blob images for PNG export and blocks network connections. A fixed timestamp and file permissions make the archive reproducible.
 
 ```sh
 python3 tools/build-viewer.py --check  # Compare the published bytes with source
@@ -316,7 +318,7 @@ unzip -o dist/streamprint.zip -d .local/standalone
 node tools/check-viewer.cjs .local/standalone/streamprint.html
 ```
 
-The tests disable networking, exercise three viewport widths, run the UI demo, validate downloads and replacement imports, and check for unexpected HTTP requests. They cover keyboard focus, touch targets, delayed reads and error messages. The archive test also checks for other local file requests. Both browser tools accept an optional `CHROMIUM_PATH` to use an existing Chromium executable.
+The tests disable networking, exercise three viewport widths, run the UI demo, validate downloads and replacement imports, and check for unexpected HTTP requests. They decode downloaded PNGs, sample both palettes and simulate a slow or failed image encoder. They also cover keyboard focus, touch targets, delayed reads and error messages. The archive test checks for other local file requests. Both browser tools accept an optional `CHROMIUM_PATH` to use an existing Chromium executable.
 
 ### Stress-test replay
 

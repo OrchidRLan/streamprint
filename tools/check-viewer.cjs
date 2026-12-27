@@ -8,6 +8,47 @@ const {chromium} = require('playwright')
 const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname, '../index.html')).href
 
+async function checkPosterPng(page,palette,touch) {
+  const button = page.getByRole('button',{name:'Save PNG poster'})
+  await page.waitForSelector('#posterPng:enabled')
+  assert.equal(await button.getAttribute('aria-busy'),null)
+  const [file] = await Promise.all([page.waitForEvent('download'),touch ? button.tap() : button.press('Enter')])
+  assert.equal(file.suggestedFilename(),'streamprint-'+palette+'.png')
+  const bytes = await readFile(await file.path())
+  assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+  assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[1080,1350])
+  // Decode the actual download. Check the ground, the mark at the top
+  // and two dots whose locations depend on the displayed recording.
+  const colors = await page.evaluate(async encoded=>{
+    const data = Uint8Array.from(atob(encoded),s=>s.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([data],{type:'image/png'}))
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(bitmap,0,0)
+    bitmap.close()
+    const pixel = (x,y)=>Array.from(ctx.getImageData(x,y,1,1).data,
+      b=>b.toString(16).padStart(2,'0')).join('')
+    const dots = Array.from(document.querySelectorAll('#posterPreview circle'))
+    const sample = dot=>pixel(540+dot.cx.baseVal.value,657+dot.cy.baseVal.value)
+    return [pixel(0,0),pixel(66,45),sample(dots[0]),sample(dots.at(-1))]
+  },bytes.toString('base64'))
+  assert.deepEqual(colors,palette==='paper'
+    ? ['fbf8efff','2445b8ff','2445b8ff','bc3d18ff'] : ['101827ff','deff63ff','deff63ff','ff7048ff'])
+}
+
+async function delayNextPng(page) {
+  await page.evaluate(()=>{
+    delete window.finishBitmap
+    const encode = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function(callback,type) {
+      HTMLCanvasElement.prototype.toBlob = encode
+      encode.call(this,blob=>{ window.finishBitmap = ()=>callback(blob) },type)
+    }
+  })
+}
+
 async function check(browser, width) {
   const touch = width <= 390
   const page = await browser.newPage({viewport:{width, height:900},hasTouch:touch})
@@ -26,7 +67,10 @@ async function check(browser, width) {
   await page.goto(entry)
   if (standalone) {
     assert.equal(await page.locator('script[src]').count(), 0)
-    assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'), /default-src 'none'/)
+    const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
+    assert.match(csp,/default-src 'none';/)
+    assert.match(csp,/img-src blob:;/)
+    assert(!/https?:|data:|connect-src/.test(csp))
   }
   await page.waitForSelector('#plot0')
   assert(await page.locator('#plot0 use').first().evaluate(el => el.getBBox().width > 0))
@@ -97,6 +141,9 @@ async function check(browser, width) {
       assert.equal(await preview.getAttribute('viewBox'),'0 0 1080 1350')
       assert.match(await preview.locator('desc').textContent(),/747 ms/)
       assert.equal(await download('#posterSave'),await readFile(resolve(__dirname,'../examples/prints/ui.svg'),'utf8'))
+      await checkPosterPng(page,'night',touch)
+      // Hold the next encode until a different palette has finished.
+      if (width === 1280) await delayNextPng(page)
       if (touch) await dialog.getByText('Paper',{exact:true}).tap()
       else {
         await page.locator('#posterClose').focus()
@@ -108,27 +155,62 @@ async function check(browser, width) {
         {timeout:10000,encoding:'utf8'})
       assert.equal(await download('#posterSave'),paper)
       assert.equal(await preview.locator('rect').getAttribute('fill'),'#fbf8ef')
+      if (width === 1280) {
+        await page.waitForFunction(()=>!!window.finishBitmap)
+        assert(await page.isDisabled('#posterPng'))
+        await dialog.getByText('Night',{exact:true}).click()
+        await page.waitForSelector('#posterPng:enabled')
+        await page.evaluate(()=>window.finishBitmap())
+        await checkPosterPng(page,'night',touch)
+        await dialog.getByText('Paper',{exact:true}).click()
+      }
+      await checkPosterPng(page,'paper',touch)
       if (width === 320) {
         for (const [w,h] of [[320,568],[568,320],[320,900]]) {
           await page.setViewportSize({width:w,height:h})
           assert(await dialog.evaluate(d => d.scrollWidth===d.clientWidth && d.scrollHeight===d.clientHeight))
           const box = await preview.boundingBox()
           assert(Math.abs(box.width/box.height-.8)<.001)
+          assert(await dialog.locator('button,#palette span').evaluateAll(
+            controls=>controls.every(el=>el.offsetWidth>=44 && el.offsetHeight>=44)))
         }
+        // Bitmap encoding is optional. A failed encode must leave the
+        // current SVG usable, with no earlier PNG attached to the button.
+        await page.setViewportSize({width:320,height:568})
+        await page.evaluate(()=>{
+          const encode = HTMLCanvasElement.prototype.toBlob
+          HTMLCanvasElement.prototype.toBlob = function(callback) {
+            HTMLCanvasElement.prototype.toBlob = encode
+            callback(null)
+          }
+        })
+        await dialog.getByText('Night',{exact:true}).tap()
+        await dialog.getByRole('status').filter({hasText:'PNG unavailable'}).waitFor()
+        assert(await dialog.evaluate(d=>d.scrollHeight===d.clientHeight))
+        assert(await page.isDisabled('#posterPng'))
+        assert(await page.locator('#posterPng').evaluate(button=>!button.onclick))
+        assert.equal(await download('#posterSave'),await readFile(resolve(__dirname,'../examples/prints/ui.svg'),'utf8'))
+        await dialog.getByText('Paper',{exact:true}).tap()
+        await page.waitForSelector('#posterPng:enabled')
+        assert.equal(await page.textContent('#posterStatus'),'1080 × 1350 px')
+        await page.setViewportSize({width:320,height:900})
       }
       await page.keyboard.press('Escape')
       await dialog.waitFor({state:'hidden'})
       await preview.waitFor({state:'detached'})
+      assert(await page.locator('#posterPng').evaluate(button=>button.disabled && !button.onclick))
       assert.equal(await focused(),'poster')
       assert.equal(await page.inputValue('#time'),time)
       // Opening the print pauses an active replay. Dismissing it leaves
       // the recording at the moment when the preview opened.
       await page.locator('#time').press('Home')
+      if (width === 1280) await delayNextPng(page)
       await page.locator('#play').press('Enter')
       await page.locator('#poster').press('Enter')
       await dialog.waitFor()
       const paused = await page.inputValue('#time')
       assert.match(await page.textContent('#play'),/Resume/)
+      if (width === 1280) await page.waitForFunction(()=>!!window.finishBitmap)
       await page.click('#posterClose')
       assert.equal(await page.inputValue('#time'),paused)
     }
@@ -179,6 +261,14 @@ async function check(browser, width) {
   assert.match(await page.textContent('#inspection'),/358 code points received, 358 written/)
   assert.deepEqual(JSON.parse(await download('#json')),await recorded('immediate'))
   assert.match(await download('#save'),/Per delta · 256 writes · 0 ms p95 wait/)
+  if (width === 1280) {
+    // A late PNG from a closed dialog must not replace the new recording.
+    await page.click('#poster')
+    await page.waitForSelector('#posterPng:enabled')
+    await page.evaluate(()=>window.finishBitmap())
+    await checkPosterPng(page,'paper',touch)
+    await page.click('#posterClose')
+  }
   await page.locator('#time').press('End')
   assert.equal(await page.inputValue('#time'),'97')
   await page.click('#framePolicy')
