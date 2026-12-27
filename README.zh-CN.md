@@ -256,6 +256,8 @@ node probe.js http://127.0.0.1:11434/api/chat llama3.2 --out .local/a.json
 
 用 `--out` 保存时，如果目标文件、目录或符号链接已经存在，探针会在发出请求前停止。即使两个请求同时开始，也只有一个能写入同名文件。响应被截断时不会留下空录制。保存需要支持硬链接的可写目录，省略 `--out` 可把 JSON 送到标准输出。用 `>` 重定向时，终端可能在探针启动前就清空原文件。
 
+配置密钥时还需分别设定受信任的目标源。Bearer 密钥用 `STREAMPRINT_ORIGIN`，Messages 密钥用 `STREAMPRINT_MESSAGES_ORIGIN`，例如 `https://gateway.example`。填写准确的 HTTPS 源和非默认端口，不含路径和末尾斜杠。目标不匹配时请求会在发出前停止。
+
 对于以 `/v1/messages` 或 `/v1/messages/` 结尾的路径，探针使用单独的 `STREAMPRINT_MESSAGES_KEY` 作为 `x-api-key`，请求上限为 1,024 个输出 token。其他远程路径使用 `STREAMPRINT_KEY`。两种密钥都不会发给 `localhost`、`127.0.0.1` 或 `[::1]`。
 
 **看到结束标记时，回答也可能已被截断。** 即使最后一条事件是 `[DONE]` 或 `done: true`，只要 [Chat Completions](https://developers.openai.com/api/docs/guides/streaming-responses#chat-completions) 的第 0 个选项或 [Ollama](https://github.com/ollama/ollama/blob/main/llm/server.go#L250-L267) 明确报告 `length`，探针都会以退出码 1 结束，标准输出为空。Chat Completions 返回 `content_filter` 也会失败。请先确认探针运行成功，再导入 JSON。可用 `node tools/check-http.js` 在本机核验这些情况。

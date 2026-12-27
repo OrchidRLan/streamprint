@@ -15,6 +15,11 @@ export async function probe(url, model, prompt) {
 
   const headers = {'Content-Type':'application/json'}
   const messages = /\/v1\/messages\/?$/.test(target.pathname)
+  // Scope each optional credential independently before any network I/O.
+  const key = messages ? 'STREAMPRINT_MESSAGES_KEY' : 'STREAMPRINT_KEY'
+  const scope = messages ? 'STREAMPRINT_MESSAGES_ORIGIN' : 'STREAMPRINT_ORIGIN'
+  if (!local && process.env[key] && process.env[scope] !== target.origin)
+    throw Error('Set '+scope+' to the exact trusted HTTPS origin before using '+key)
   if (messages) {
     headers['anthropic-version'] = '2026-10-21'
     if (!local && process.env.STREAMPRINT_MESSAGES_KEY) headers['x-api-key'] = process.env.STREAMPRINT_MESSAGES_KEY

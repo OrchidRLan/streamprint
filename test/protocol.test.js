@@ -106,9 +106,12 @@ test('the HTTP probe matches exact media types regardless of casing or parameter
 
 test('Ollama generate uses a prompt while chat uses messages, without forwarding remote credentials to localhost', async t => {
   const calls = []
+  const origin = process.env.STREAMPRINT_ORIGIN
   const key = process.env.STREAMPRINT_KEY
   process.env.STREAMPRINT_KEY = 'fixture-only'
   t.after(() => {
+    if (origin === undefined) delete process.env.STREAMPRINT_ORIGIN
+    else process.env.STREAMPRINT_ORIGIN = origin
     if (key === undefined) delete process.env.STREAMPRINT_KEY
     else process.env.STREAMPRINT_KEY = key
   })
@@ -118,6 +121,10 @@ test('Ollama generate uses a prompt while chat uses messages, without forwarding
   })
   await probe('http://localhost:11434/api/generate/?x=1', 'fixture', 'hello')
   await probe('http://[::1]:11434/api/chat', 'fixture', 'hello')
+  delete process.env.STREAMPRINT_ORIGIN
+  await assert.rejects(probe('https://example.invalid/v1/chat/completions','fixture','hello'),/STREAMPRINT_ORIGIN/)
+  process.env.STREAMPRINT_ORIGIN = 'https://example.invalid'
+  await assert.rejects(probe('https://example.invalid:444/v1/chat/completions','fixture','hello'),/STREAMPRINT_ORIGIN/)
   await probe('https://example.invalid/v1/chat/completions', 'fixture', 'hello')
   assert.deepEqual(JSON.parse(calls[0].body), {model:'fixture',stream:true,prompt:'hello'})
   for (const call of calls.slice(1)) {

@@ -92,7 +92,7 @@ test('Messages cancels an open connection after the final event or a bad block',
 })
 
 test('the Messages probe isolates provider keys, requires SSE and never sends keys to loopback',async t=>{
-  for (const [name,value] of Object.entries({STREAMPRINT_KEY:'bearer-only',STREAMPRINT_MESSAGES_KEY:'messages-only'})) {
+  for (const [name,value] of Object.entries({STREAMPRINT_ORIGIN:'https://example.invalid',STREAMPRINT_MESSAGES_ORIGIN:'https://example.invalid',STREAMPRINT_KEY:'bearer-only',STREAMPRINT_MESSAGES_KEY:'messages-only'})) {
     const previous = process.env[name]
     process.env[name] = value
     t.after(()=>{
@@ -109,6 +109,8 @@ test('the Messages probe isolates provider keys, requires SSE and never sends ke
     })
   })
   const request = url=>probe(url,'fixture','test')
+  await assert.rejects(request('https://other.invalid/v1/messages'),/STREAMPRINT_MESSAGES_ORIGIN/)
+  assert.equal(calls.length,0)
   await request('https://example.invalid/proxy/v1/messages/?tag=test')
   await request('http://localhost/v1/messages')
   await request('http://127.0.0.1/v1/messages')

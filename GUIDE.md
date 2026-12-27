@@ -302,6 +302,8 @@ node probe.js http://127.0.0.1:11434/api/chat llama3.2 | node report.js -
 
 Remote endpoints require HTTPS. They receive your prompt and may incur provider charges. Set `STREAMPRINT_PROMPT` to override the default rain prompt. Redirects are disabled. Only supply credentials for a host you trust.
 
+**Credential setup change.** When using a key, first set its trusted origin independently. For example, use `STREAMPRINT_ORIGIN=https://gateway.example` for the bearer key, or `STREAMPRINT_MESSAGES_ORIGIN=https://messages.example` for the Messages key. Use the exact HTTPS origin including a non-default port, without a path or trailing slash. Mismatches stop before sending a request. Configure only trusted services. The scope covers all paths on that origin.
+
 - Paths ending in `/v1/messages` or `/v1/messages/` use [API version](https://platform.claude.com/docs/en/api/versioning) `2026-10-21` and read only `STREAMPRINT_MESSAGES_KEY` for the `x-api-key` header.
 - Other remote paths use `STREAMPRINT_KEY` as a bearer token. The probe sends neither key to `localhost`, `127.0.0.1` or `[::1]`.
 
