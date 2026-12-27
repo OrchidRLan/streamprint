@@ -52,6 +52,17 @@ Open the generated `comparison.svg` in the printed directory under `.local/`. Im
 
 The diagram shows one run. Browser scheduling changes the numbers. The receipt clock starts just before the request and records each visible delta as the app receives it from the parser. A gap there could originate anywhere upstream of that callback. The DOM clock measures completed appends, before physical display. Only the controlled experiment establishes which layer introduced each hold.
 
+### Repeat with Vercel AI SDK
+
+After installing Playwright and Chromium above, run the same three conditions through the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol).
+
+```sh
+npm ci --prefix tools/ai-sdk --ignore-scripts
+node tools/loopback.js --ai-sdk
+```
+
+The [test model](tools/ai-sdk/mock.js) generates synthetic reasoning and text. The pinned `ai@7.1.21` package converts model events through `streamText` and `pipeUIMessageStreamToResponse`. Chromium reads the resulting HTTP stream, appends the text and verifies the exact 48 code points. This tests the SDK serializer and Streamprint reader together. It runs locally without a provider, API key, React or `useChat`. Add `--check` to skip saving files.
+
 ## Is text waiting inside the app?
 
 Choose **Run UI demo**. Your browser generates one code point about every 30 ms and writes to the second row in batches of 12. The inputs are synthetic. The app measures the actual timing in this tab. **Jump to peak** takes you to the largest backlog. **Save pair** downloads both tracks as one JSON file. Either Import button accepts it.
@@ -92,6 +103,24 @@ async function traceReply(getTextStream, output) {
 ```
 
 For raw Fetch streams, the [protocol reader](protocol.js) accepts a synchronous fourth argument, `capture(body, format, start, onText)`. Use `'sse'` for Chat Completions, `'responses'` for OpenAI Responses, or `'ndjson'` for Ollama. It calls `onText` with each visible text delta, even if the stream later fails. Keep this callback local and avoid logging the contents. Only save a trace once capture resolves. The returned trace contains only timings and lengths. See [the browser example](tools/loopback.js) for its use with `createStreamprint`.
+
+If your app consumes an AI SDK v1 UI message stream directly, pass your existing Fetch response to `captureUIMessage`. This consumes the body once. Use a dedicated diagnostic view if another client already reads the stream. Supply your own request function so the app controls its payload and credentials.
+
+```js
+import {captureUIMessage} from './protocol.js'
+
+async function traceUIMessage(request, output) {
+  const trace = createStreamprint()
+  const start = performance.now()
+  const response = await request()
+  await captureUIMessage(response, start, delta => {
+    trace.receive(delta)
+    output.append(delta)
+    trace.commit(delta)
+  })
+  return trace.finish()
+}
+```
 
 Keep your app's own batching policy when instrumenting it. A framework state setter can run before the DOM changes. Record the actual append in that case. This measurement ends at DOM mutation and excludes any subsequent wait for a screen refresh.
 
@@ -179,10 +208,11 @@ The probe timestamps each decoded block at the client. Events completed in the s
 
 - [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) (`text/event-stream`) accepts CR, LF or CRLF, comments and multiline data. A blank line must finish each event, including the sentinel. A lone unindexed choice is treated as choice zero.
 - [Responses events](https://developers.openai.com/api/reference/resources/responses/streaming-events) must include the JSON `type`. The reader combines output text deltas in arrival order and skips tool arguments, reasoning, refusals and repeated text snapshots. An `output_text.done` event ends one part. Only `response.completed` with status `completed` finishes the trace. Failed or incomplete responses produce no trace, even after text arrives.
+- AI SDK UI messages require SSE and the `x-vercel-ai-ui-message-stream: v1` header. Only `text-delta` parts between matching `text-start` and `text-end` IDs count, in arrival order. The reader permits 256 open text parts with IDs up to 1,024 UTF-16 units. It requires `[DONE]` even when the [optional finish event](https://ai-sdk.dev/docs/reference/ai-sdk-core/stream-text) is omitted. Stream errors, aborts, step resets and finish reasons `error`, `interrupted`, `length` or `content-filter` invalidate the recording. The plain text stream protocol is unsupported.
 - [Ollama streams](https://docs.ollama.com/api/streaming) use `application/x-ndjson`. The reader also accepts `application/ndjson` and a final JSON record without a newline.
 - Missing end markers, invalid UTF-8, malformed JSON and empty output fail the capture. The probe times out after 120 seconds and limits each line or assembled data field to 2,097,152 UTF-16 code units, with up to 4,096 data lines per SSE event and 50,000 text chunks per trace.
 
-Compatibility is tested against fixtures. The HTTP demo sends two controlled streams without contacting any model server.
+The probe is tested against fixtures. The [AI SDK experiment](#repeat-with-vercel-ai-sdk) also checks the pinned SDK implementation. Neither test contacts a model server.
 
 ## Reproduce
 

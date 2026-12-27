@@ -41,3 +41,7 @@ jobs:
         run: node tools/check-viewer.cjs
       - name: Compare server and DOM batching over loopback SSE
         run: node tools/loopback.js --check
+      - name: Check AI SDK UI message streams with a local mock model
+        run: |
+          npm ci --prefix tools/ai-sdk --ignore-scripts --no-audit --no-fund
+          node tools/loopback.js --ai-sdk --check

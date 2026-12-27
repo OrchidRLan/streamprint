@@ -1,0 +1,8 @@
+{
+  "name": "streamprint-sdk-test",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "ai": "7.1.21"
+  }
+}

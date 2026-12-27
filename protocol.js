@@ -52,11 +52,53 @@ function responseEvent(obj, eventType) {
   }
 }
 
+// A UI message can interleave text parts with tool calls, reasoning, and
+// application data. Retain only the IDs of currently open text parts.
+function uiText(obj, open) {
+  const {type, id} = obj
+  if (typeof type !== 'string' || !type) throw Error('Malformed UI message event')
+  if (type === 'error' || type === 'abort' ||
+      (type === 'finish' && ['error','interrupted','length','content-filter'].includes(obj.finishReason))) {
+    throw Error('UI message did not complete')
+  }
+  if (type === 'reset-step') throw Error('UI step resets require a new recording')
+  if (type !== 'text-start' && type !== 'text-delta' && type !== 'text-end') return
+  if (typeof id !== 'string' || id.length > 1024) throw Error('Invalid UI text part ID')
+  if (type === 'text-start') {
+    if (open.has(id)) throw Error('Duplicate UI text part')
+    if (open.size >= 256) throw Error('Too many concurrent UI text parts')
+    open.add(id)
+  } else if (!open.has(id)) {
+    throw Error('Missing UI text part start')
+  } else if (type === 'text-end') {
+    open.delete(id)
+  } else {
+    if (typeof obj.delta !== 'string') throw Error('Malformed UI text delta')
+    return obj.delta
+  }
+}
+
 export function formatOf(contentType) {
   const mime = (contentType || '').split(';', 1)[0].trim().toLowerCase()
   if (mime === 'text/event-stream') return 'sse'
   if (mime === 'application/x-ndjson' || mime === 'application/ndjson') return 'ndjson'
   throw Error('Expected SSE or NDJSON')
+}
+
+// Read an existing app response. Request bodies vary by app, so this adapter
+// never issues its own request or assumes a Chat Completions payload.
+export async function captureUIMessage(response, start = performance.now(), onText) {
+  try {
+    if (!response.ok) throw Error('HTTP ' + response.status)
+    if (response.headers.get('x-vercel-ai-ui-message-stream') !== 'v1' ||
+        formatOf(response.headers.get('content-type')) !== 'sse') {
+      throw Error('Expected AI SDK UI message stream v1')
+    }
+  } catch (error) {
+    await response.body?.cancel().catch(() => {})
+    throw error
+  }
+  return capture(response.body, 'ai-sdk', start, onText)
 }
 
 // Timestamp the decoded block that completes a record. Do not charge JSON
@@ -66,7 +108,8 @@ export function formatOf(contentType) {
 export async function capture(body, format, start = performance.now(), onText) {
   if (!body) throw Error('Missing stream body')
   const responses = format === 'responses'
-  const sse = format === 'sse' || responses
+  const uiParts = format === 'ai-sdk' ? new Set() : null
+  const sse = format === 'sse' || responses || !!uiParts
   if (!sse && format !== 'ndjson') throw Error('Unsupported stream format')
   const events = []
   let observed = 0
@@ -74,13 +117,16 @@ export async function capture(body, format, start = performance.now(), onText) {
   let eventType = ''
 
   function record(raw) {
-    if (format === 'sse' && raw.trim() === '[DONE]') {
+    if ((format === 'sse' || uiParts) && raw.trim() === '[DONE]') {
+      if (uiParts?.size) throw Error('Unclosed UI text part')
       done = true
       return
     }
     const obj = parseRecord(raw)
     let text
-    if (responses) {
+    if (uiParts) {
+      text = uiText(obj, uiParts)
+    } else if (responses) {
       const event = responseEvent(obj, eventType)
       text = event.text
       done = event.done === true
