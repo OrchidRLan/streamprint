@@ -148,6 +148,31 @@ html:has(#posterDialog[open]){overflow:hidden}
   #posterDownloads button{min-width:56px}
   #posterDownloads span{display:none}
 }
+#diagnosis:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 40px;align-items:center;padding:20px 0;border-bottom:1px solid #b7b7ad}
+#diagnosis h2{margin:0;font-size:20px;letter-spacing:-.04em}
+#gapHead{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 14px}
+#gapRange{color:#a8380f}
+#gapLine{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-top:10px;font-size:14px;line-height:1.45}
+#gapWait{color:#075f55}
+#gapCounts{color:#50514b;text-wrap:balance}
+#gapStrip{height:6px;margin-top:7px;background:#dcded6}
+#gapFill{height:100%;margin-left:auto;background:#075f55}
+#reportTools{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+#reportHint{color:#50514b;font:12px/1.55 ui-monospace,monospace;font-variant-numeric:tabular-nums;min-width:25ch}
+#reportTime{display:block;color:#20211e}
+#markdown{background:#075f55;color:white;border-color:#075f55}
+#markdown:hover{background:#05453e}
+@media(max-width:950px){
+  #diagnosis:not([hidden]){grid-template-columns:1fr}
+  #reportTools{justify-content:start}
+}
+@media(max-width:480px){
+  #diagnosis:not([hidden]){padding:16px 0}
+  #reportTools{justify-content:space-between;gap:8px}
+  #markdown{padding-inline:10px}
+  #reportHint{font-size:11px;min-width:0}
+}
+@media(forced-colors:active){#gapStrip{outline:1px solid CanvasText}#gapFill{forced-color-adjust:none;background:CanvasText}}
 </style>
 <main>
 <header><b>▥ Streamprint</b><span>01 / STREAM TIMING LAB</span></header>
@@ -204,6 +229,17 @@ html:has(#posterDialog[open]){overflow:hidden}
   <span id="queueStats"></span>
 </div>
 <div id="rows"></div>
+<section id="diagnosis" aria-labelledby="gapTitle" hidden>
+  <div>
+    <div id="gapHead"><h2 id="gapTitle">Longest DOM gap</h2><span id="gapRange" class="mono"></span></div>
+    <div id="gapLine"><b id="gapWait"></b><span id="gapCounts"></span></div>
+    <div id="gapStrip" aria-hidden="true"><div id="gapFill"></div></div>
+  </div>
+  <div id="reportTools">
+    <span id="reportHint">Markdown report<span id="reportTime"></span></span>
+    <button id="markdown" aria-describedby="reportHint">↓ Save report</button>
+  </div>
+</section>
 <footer><span>Strokes show chunk size · Dense columns show the largest chunk<br>Shading marks the longest pause between arrivals</span><span>Local only / No uploads</span></footer>
 <p id="help"></p>
 </main>
@@ -226,5 +262,5 @@ html:has(#posterDialog[open]){overflow:hidden}
     </div>
   </div>
 </dialog>
-<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="examples/stories/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/print.js"></script><script src="recorder.js"></script><script src="view.js"></script>
+<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="examples/stories/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/report.js"></script><script src="shared/print.js"></script><script src="recorder.js"></script><script src="view.js"></script>
 </html>

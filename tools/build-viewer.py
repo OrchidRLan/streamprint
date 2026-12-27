@@ -14,7 +14,7 @@ ARCHIVE = DIST / "streamprint.zip"
 ENTRY = "streamprint.html"
 SAMPLES = {"loopback": ("steady", "server", "ui"), "stories": ("immediate", "frame")}
 SCRIPTS = ("examples/pair.js", *(f"examples/{name}/samples.js" for name in SAMPLES),
-           "shared/metrics.js", "shared/print.js",
+           "shared/metrics.js", "shared/report.js", "shared/print.js",
            "recorder.js", "view.js")
 
 

@@ -164,6 +164,7 @@ function show(position) {
   const current = paired?.snapshot(position)
   if (paired) {
     const {waitingCodePoints:waiting,oldestWaitMs} = current
+    $('reportTime').textContent = 'Snapshot at '+ms(snapshotTime(position))
     const quantity = number.format(waiting) + (waiting === 1 ? ' code point waiting' : ' code points waiting')
     $('queue').textContent = quantity
     $('oldest').textContent = 'Oldest wait '+ms(oldestWaitMs)
@@ -268,6 +269,38 @@ function queueReport() {
     : 'Every code point was committed in the same millisecond it arrived.'
 }
 
+// A shared comparison axis may continue past this policy's last DOM write.
+// Keep the snapshot reproducible on the individual JSON saved by Save pair.
+function snapshotTime(position) {
+  return Math.min(position, traces[1].end)
+}
+
+function showDiagnosis() {
+  $('diagnosis').hidden = !paired
+  if (!paired) return
+  const gap = longestDomGap(paired)
+  $('gapStrip').hidden = !gap
+  $('gapTitle').textContent = gap ? 'Longest DOM gap' : 'DOM writes'
+  $('gapRange').textContent = ''
+  $('gapCounts').textContent = ''
+  if (!gap) {
+    $('gapWait').textContent = traces[1].gap === null
+      ? 'Only one DOM write was recorded.' : 'All DOM writes share one timestamp.'
+    return
+  }
+  const {startMs,endMs,durationMs,nonemptyMs,waitingAtStartCodePoints,
+    receivedInsideCodePoints,receivedAtEndCodePoints} = gap
+  $('gapRange').textContent = number.format(startMs)+' → '+ms(endMs)
+  $('gapWait').textContent = nonemptyMs
+    ? 'Text waiting for '+(nonemptyMs === durationMs ? 'all ' : number.format(nonemptyMs)+' of ')+ms(durationMs)
+    : 'Queue empty for all '+ms(durationMs)
+  $('gapCounts').textContent = 'Code points · '+number.format(waitingAtStartCodePoints)+' queued at start · '+
+    number.format(receivedInsideCodePoints)+'\u00a0arrived during the gap · '+number.format(receivedAtEndCodePoints)+' at the end'
+  // No DOM writes occur inside the interval. Once nonempty, the queue stays
+  // nonempty through the rest of the gap, so the fill ends at the right edge.
+  $('gapFill').style.width = (100 * nonemptyMs / durationMs)+'%'
+}
+
 function render(position) {
   // A pending file read can finish while the previous print is open.
   if ($('posterDialog').open) $('posterDialog').close()
@@ -284,6 +317,7 @@ function render(position) {
   $('time').value = position ?? duration
   if (position < duration) $('play').textContent = '▶ Resume'
   $('paired').hidden = !paired
+  showDiagnosis()
   $('peak').hidden = !paired?.peak
   $('backlog').replaceChildren()
   $('flow').replaceChildren()
@@ -503,6 +537,13 @@ posterDialog.onclick = event => {
 }
 
 $('peak').onclick = () => jumpTo(paired.at)
+$('markdown').onclick = () => {
+  if (!paired || $('diagnosis').hidden) return
+  const position = +$('time').value
+  if (frame) seek(position)
+  const result = createReport({pair:paired},[],snapshotTime(position))
+  download('streamprint-report.md',reportMarkdown(result)+'\n','text/markdown;charset=utf-8')
+}
 $('json').onclick = () => {
   // Reconstruct from validated numbers. Never re-export user metadata.
   const [a,b] = paired.traces
@@ -561,6 +602,7 @@ $('run').onclick = async () => {
   const controls = ['play', 'time', 'save', 'recording'].map($)
   controls.forEach(el => el.disabled = true)
   $('paired').hidden = true
+  $('diagnosis').hidden = true
   $('rows').hidden = true
   $('experiment').hidden = false
   $('incoming').replaceChildren()

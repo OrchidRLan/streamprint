@@ -5,6 +5,7 @@ const {resolve} = require('node:path')
 const {pathToFileURL} = require('node:url')
 const {webkit,firefox} = require('playwright')
 const {checkPosterPng} = require('./check-png.cjs')
+const {checkReport} = require('./check-report.cjs')
 
 const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname,'../index.html')).href
@@ -75,6 +76,7 @@ async function check(browser,touch) {
     await activate('#peak')
     assert.equal(await page.inputValue('#time'),'1218')
     assert.equal(await page.textContent('#queue'),'24 code points waiting')
+    await checkReport(page,JSON.parse(await readFile(example('loopback/ui'),'utf8')),1218,touch)
     await fits()
     assert.deepEqual(errors,[])
     console.log(name,browser.version(),touch?'touch':'desktop','PASS')

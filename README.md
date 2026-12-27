@@ -26,6 +26,8 @@ To reproduce the screenshot, open the **HTTP pair** menu and choose **UI hold**.
 
 ![The UI hold recording at 812 ms. Twelve code points have arrived in the app and are waiting for a DOM update.](examples/preview.png)
 
+Below the two charts, **Longest DOM gap** zooms in on the pause between writes. Green marks the part of that interval when text was waiting. **Save report** pauses playback and downloads a [Markdown summary](#share-a-pause-in-a-github-issue) of the recording and the selected instant.
+
 For the original two-request comparison, choose **HTTP pair** and press **Replay**. Watch the orange row at about 1.0 s. It goes quiet, then many chunks land together near 2.1 s. Both rows share a millisecond axis. Choose **Jump to gap** to pause at the start of the longest gap, then **Resume** to watch it unfold. The counters include all arrivals at the current millisecond, even if strokes overlap. Stroke heights scale with the square root of Unicode code points and are capped for legibility. When there are more chunks than horizontal pixels, the viewer keeps the largest chunk per pixel column. Metrics and SVG exports use every arrival.
 
 The HTTP pair comes from two local HTTP fixtures, one sending SSE and one sending NDJSON. Both schedule 120 chunks with 603 code points. B deliberately holds 42 chunks. This illustrates buffering, not a performance comparison between protocols or models.
@@ -265,7 +267,11 @@ A single chunk has no gap. Two chunks in one millisecond have a zero gap. Paired
 
 ### Share a pause in a GitHub issue
 
-Generate [this Markdown report](examples/loopback/ui-report.md) from the recorded UI hold. The second check intentionally fails, so the command exits with code 1 after writing the file.
+For any receipt-to-commit recording in the viewer, choose **Save report** below the DOM chart. Review `streamprint-report.md` before pasting it into an issue. The file includes the full recording’s statistics, the snapshot time shown beside the button and a command to recreate the report. **Save pair** downloads the timing data separately.
+
+The two CPU policies share a 97 ms timeline. **Per delta** ends at 92 ms. Beyond that point the report uses the last recorded instant for that policy and leaves the cursor in place.
+
+The terminal produces the same Markdown with `--markdown --at-ms N`. Add limits to include a table of checks, as in [this example](examples/loopback/ui-report.md). The second check intentionally fails, so the command exits with code 1 after writing the file.
 
 ```sh
 mkdir -p .local
