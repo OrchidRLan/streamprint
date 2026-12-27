@@ -125,3 +125,23 @@ test('unsupported HTTP responses are cancelled and their bodies stay private', a
   await assert.rejects(probe('http://localhost/api/chat', 'fixture', 'hello'), {message:'HTTP 429'})
   assert.equal(cancelled,1)
 })
+
+test('the optional observer sees only visible deltas and traces still omit content', async () => {
+  const seen = []
+  const body = stream('data: {"choices":[{"delta":{"role":"assistant"}}]}\n\n'+
+    sse+'\n\n'+sse+'\n\ndata: [DONE]\n\n')
+  const result = await capture(body, 'sse', undefined, text => seen.push(text))
+  assert.deepEqual(seen,['雨🌈','雨🌈'])
+  assert.deepEqual(sizes(result),[2,2])
+  assert(!JSON.stringify(result).includes('雨'))
+  const nd = await capture(stream('{"message":{"thinking":"hidden","content":"a"}}\n{"done":true}'),
+    'ndjson', undefined, text => seen.push(text))
+  assert.deepEqual(seen,['雨🌈','雨🌈','a'])
+  assert.deepEqual(sizes(nd),[1])
+})
+
+test('an observer failure aborts capture instead of returning a partial trace', async () => {
+  const body = stream(sse+'\n\ndata: [DONE]\n\n')
+  await assert.rejects(capture(body, 'sse', undefined, () => { throw Error('Render failed') }),
+    {message:'Render failed'})
+})

@@ -34,7 +34,9 @@ export function formatOf(contentType) {
 
 // Timestamp the decoded block that completes a record. Do not charge JSON
 // parsing time to additional events already present in the same block.
-export async function capture(body, format, start = performance.now()) {
+// An optional synchronous observer receives visible deltas as they are parsed.
+// The returned trace still contains only timings and lengths.
+export async function capture(body, format, start = performance.now(), onText) {
   if (!body) throw Error('Missing stream body')
   if (format !== 'sse' && format !== 'ndjson') throw Error('Unsupported stream format')
   const sse = format === 'sse'
@@ -54,6 +56,7 @@ export async function capture(body, format, start = performance.now()) {
       let size = 0
       for (const _ of text) size++
       events.push([observed, size])
+      onText?.(text)
     }
     if (!sse && obj.done === true) done = true
   }

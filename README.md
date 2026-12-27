@@ -4,7 +4,7 @@
 
 Replay two streams side by side, or track a single response from app receipt to DOM update. Scrub to a pause and export a print for a bug report. The viewer runs directly from disk. The optional Node.js probe saves timing and text lengths without saving the prompt, response text, endpoint or API key.
 
-**[Download the offline viewer ↓](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip)** · [Capture a stream](#capture-your-own-http-stream) · [Measure UI delay](#is-text-waiting-inside-the-app) · [Check traces in CI](#check-traces-in-ci)
+**[Download the offline viewer ↓](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip)** · [Reproduce the experiment](#where-did-the-pause-start) · [Capture a stream](#capture-your-own-http-stream) · [Measure UI delay](#is-text-waiting-inside-the-app) · [Check traces in CI](#check-traces-in-ci)
 
 ![A steady blue stream and an orange stream with a one-second pause](examples/preview.png)
 
@@ -16,13 +16,50 @@ Press **Replay**. Watch the orange row at about 1.0 s. It goes quiet, then many 
 
 The included recordings come from two local HTTP fixtures, one sending SSE and one sending NDJSON. Both schedule 120 chunks with 603 code points. B deliberately holds 42 chunks. This illustrates buffering, not a performance comparison between protocols or models.
 
+## Where did the pause start?
+
+Two browser runs stopped updating the DOM for almost exactly the same time. In one, the server held back data. In the other, the browser kept receiving text and waited to append it. The [recorded traces](examples/loopback) show how to tell those cases apart.
+
+![Three Chromium runs. The server hold has an 848 ms gap on both tracks. During a UI hold, receipts stay at most 35 ms apart while DOM writes pause for 846 ms.](examples/loopback/comparison.svg)
+
+Read each row from left to right. Blue dots mark app receipts, orange dots mark DOM appends. A line connects the same code point in both tracks.
+
+- **Server hold.** Both tracks go quiet. At 1,255 ms, 25 code points arrive and reach the DOM within the same recorded millisecond.
+- **UI hold.** The blue dots keep coming. The lines converge on one DOM append. Halfway through that pause the app already has text it could display. The 95th percentile wait is 747 ms.
+
+You can inspect the saved runs with Node.js alone. Both commands deliberately exit with code 1. The first exceeds the receipt gap limit and the second exceeds the UI wait limit.
+
+```sh
+node report.js examples/loopback/server.json --max-gap-ms 200 --max-ui-p95-ms 200
+node report.js examples/loopback/ui.json --max-gap-ms 200 --max-ui-p95-ms 200
+```
+
+### Run the experiment
+
+```sh
+npm ci --ignore-scripts
+npx playwright install --only-shell chromium
+node tools/loopback.js
+```
+
+The [experiment](tools/loopback.js) starts a temporary HTTP server on `127.0.0.1` and opens a headless Chromium tab. Three sequential requests use the same 48 synthetic SSE deltas, scheduled about 32 ms apart. The baseline delivers each immediately. For each hold, deltas 13–36 wait for delta 37, either in the server or in the UI. The test verifies the final text on every run. No model or credentials are needed.
+
+Open the generated `comparison.svg` in the printed directory under `.local/`. Import any of its three JSON files into the viewer or use [the CLI](#check-traces-in-ci). To skip saving files, run `node tools/loopback.js --check`.
+
+The diagram shows one run. Browser scheduling changes the numbers. The receipt clock starts just before the request and records each visible delta as the app receives it from the parser. A gap there could originate anywhere upstream of that callback. The DOM clock measures completed appends, before physical display. Only the controlled experiment establishes which layer introduced each hold.
+
 ## Is text waiting inside the app?
 
 Choose **Run UI demo**. Your browser generates one code point about every 30 ms and writes to the second row in batches of 12. The inputs are synthetic. The app measures the actual timing in this tab. **Jump to peak** takes you to the largest backlog. **Save pair** downloads both tracks as one JSON file. Either Import button accepts it.
 
 In [this recording](examples/ui-batching.json) the app received 83 updates but wrote to the DOM only seven times. Look at the green staircase. It rises as the app receives text and drops each time a batch reaches the DOM. One code point waited 357 ms even though the last arrival and last commit both happened at 2,660 ms.
 
+<details>
+<summary>See the backlog chart from this run</summary>
+
 ![83 app arrivals grouped into seven DOM updates, with a staircase showing up to 12 code points waiting](examples/ui-batching.svg)
+
+</details>
 
 Click or tap any chart to inspect a moment, or use the arrow keys on the timeline for millisecond steps. “Nonempty” adds up the intervals when at least one code point was waiting. Simultaneous receipts and commits are counted together. The chart shows the first peak. On dense traces it retains each pixel column’s first, lowest, highest and last values. The SVG includes every change.
 
@@ -49,6 +86,8 @@ async function traceReply(getTextStream, output) {
   return JSON.stringify(trace.finish())
 }
 ```
+
+For raw Fetch streams, the [protocol reader](protocol.js) accepts a synchronous fourth argument, `capture(body, format, start, onText)`. It calls `onText` with each visible text delta. This opt-in callback has access to raw text. Keep it local and avoid logging the contents. The returned trace contains only timings and lengths. See [the browser example](tools/loopback.js) for its use with `createStreamprint`.
 
 Keep your app's own batching policy when instrumenting it. A framework state setter can run before the DOM changes. Record the actual append in that case. This measurement ends at DOM mutation and excludes any subsequent wait for a screen refresh.
 

@@ -39,3 +39,5 @@ jobs:
         run: node tools/check-viewer.cjs "$RUNNER_TEMP/streamprint/streamprint.html"
       - name: Exercise the source viewer in an offline browser
         run: node tools/check-viewer.cjs
+      - name: Compare server and DOM batching over loopback SSE
+        run: node tools/loopback.js --check
