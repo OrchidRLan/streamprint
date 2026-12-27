@@ -1,9 +1,11 @@
 import {parseArgs} from 'node:util'
 import {readRecording} from './read-recording.js'
+import reporting from './shared/report.js'
 
-const usage = `Usage: node report.js FILE [--json] [--at-ms N] [limits]
+const usage = `Usage: node report.js FILE [--json | --markdown] [--at-ms N] [limits]
 Use - for standard input. Limits are inclusive, in whole milliseconds.
 Inspect all events through N ms with --at-ms. Limits still check the full trace.
+Use --markdown for a GitHub issue or --json for structured output.
 
   --max-first-ms N      First visible receipt
   --max-gap-ms N        Longest gap between receipts
@@ -23,7 +25,7 @@ const limits = {
 }
 
 function argumentsForReport() {
-  const options = {json:{type:'boolean'},'at-ms':{type:'string',multiple:true}}
+  const options = {json:{type:'boolean'},markdown:{type:'boolean'},'at-ms':{type:'string',multiple:true}}
   for (const key of Object.keys(limits)) options[key] = {type:'string', multiple:true}
   let args
   try {
@@ -33,6 +35,7 @@ function argumentsForReport() {
   }
   const {values, positionals} = args
   if (positionals.length !== 1) throw Error(usage)
+  if (values.json && values.markdown) throw Error('Choose either --json or --markdown.')
   function milliseconds(name) {
     if (!values[name]) return
     const [value] = values[name]
@@ -45,41 +48,7 @@ function argumentsForReport() {
     const limitMs = milliseconds(name)
     if (limitMs !== undefined) checks.push({name, measure, limitMs})
   }
-  return {file:positionals[0], json:values.json, checks, atMs:milliseconds('at-ms')}
-}
-
-function track(t) {
-  return {
-    chunks:t.events.length, codePoints:t.total, firstMs:t.first, lastMs:t.end,
-    maxGapMs:t.gap, gapStartMs:t.gap ? t.from : null
-  }
-}
-
-function report({trace, pair}, checks, atMs) {
-  const result = {
-    version:1, kind:pair ? 'receipt-commit' : 'single',
-    received:track(pair ? pair.traces[0] : trace)
-  }
-  if (pair) {
-    result.committed = track(pair.traces[1])
-    result.ui = {
-      p95Ms:pair.p95, maxMs:pair.max, peakCodePoints:pair.peak,
-      peakAtMs:pair.peak ? pair.at : null, nonemptyMs:pair.nonemptyMs
-    }
-  }
-  if (atMs !== undefined) {
-    const end = (result.committed || result.received).lastMs
-    if (atMs > end) throw Error('--at-ms exceeds the recording duration.')
-    result.at = pair ? pair.snapshot(atMs) : {timeMs:atMs,received:trace.through(atMs)}
-  }
-  result.checks = checks.map(({name,measure,limitMs}) => {
-    const actualMs = measure(result) ?? null
-    const status = actualMs === null ? 'unavailable' : actualMs > limitMs ? 'fail' : 'pass'
-    return {name, limitMs, actualMs, status}
-  })
-  const states = new Set(result.checks.map(check => check.status))
-  result.status = states.has('unavailable') ? 'unavailable' : states.has('fail') ? 'fail' : checks.length ? 'pass' : 'unchecked'
-  return result
+  return {file:positionals[0], json:values.json, markdown:values.markdown, checks, atMs:milliseconds('at-ms')}
 }
 
 function display(result) {
@@ -93,6 +62,11 @@ function display(result) {
     const {p95Ms,maxMs,peakCodePoints,nonemptyMs} = result.ui
     lines.push(line('Commit ',result.committed),
       `UI wait  p95 ${ms(p95Ms)} · max ${ms(maxMs)} · peak backlog ${count(peakCodePoints,'code point')} · nonempty ${ms(nonemptyMs)}`)
+  }
+  if (result.domGap) {
+    const g = result.domGap
+    lines.push(`DOM gap  ${ms(g.startMs)} to ${ms(g.endMs)} · text waiting for ${ms(g.nonemptyMs)} of ${ms(g.durationMs)}`,
+      `         Code points · ${g.waitingAtStartCodePoints} waiting at start · ${g.receivedInsideCodePoints} received inside · ${g.receivedAtEndCodePoints} received at end`)
   }
   if (result.at) {
     const {timeMs,received,committed,waitingCodePoints,oldestWaitMs} = result.at
@@ -112,8 +86,8 @@ if (process.argv.length === 3 && process.argv[2] === '--help') {
 } else {
   try {
     const args = argumentsForReport()
-    const result = report(await readRecording(args.file), args.checks, args.atMs)
-    console.log(args.json ? JSON.stringify(result) : display(result))
+    const result = reporting.createReport(await readRecording(args.file), args.checks, args.atMs)
+    console.log(args.json ? JSON.stringify(result) : args.markdown ? reporting.reportMarkdown(result) : display(result))
     process.exitCode = {pass:0, unchecked:0, fail:1, unavailable:2}[result.status]
   } catch (error) {
     console.error(error.message)

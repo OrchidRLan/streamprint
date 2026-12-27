@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import metrics from '../shared/metrics.js'
+import reporting from '../shared/report.js'
 
 const recorder = readFileSync(new URL('../recorder.js',import.meta.url),'utf8')
 const createStreamprint = runInNewContext(recorder + '\n;createStreamprint')
@@ -83,7 +84,11 @@ test('aggregate delay and pending counts match a per-code-point oracle across ra
     assert.deepEqual(stats.flow, receive.map((t,i) => [t,commit[i]]))
     assert.equal(stats.p95,delays[37])
     assert.equal(stats.max,delays.at(-1))
-    let peak = 0, nonemptyMs = 0
+    const {domGap} = reporting.createReport({pair:stats})
+    const duration = Math.max(...commit.slice(1).map((t,i) => t-commit[i]))
+    const start = commit.find((t,i) => commit[i+1]-t === duration)
+    const end = start + duration
+    let peak = 0, nonemptyMs = 0, waitingDuringGap = 0
     for (let t=0; t<=shown; t++) {
       const backlog = receive.filter((r,i) => r<=t && commit[i]>t).length
       assert.equal(stats.backlogAt(t),backlog)
@@ -92,11 +97,19 @@ test('aggregate delay and pending counts match a per-code-point oracle across ra
       assert.equal(cursor.waitingCodePoints,backlog)
       assert.equal(cursor.oldestWaitMs,first === -1 ? null : t-receive[first])
       if (backlog) nonemptyMs++
+      if (backlog && t >= start && t < end) waitingDuringGap++
       peak = Math.max(peak,backlog)
     }
     assert.equal(stats.nonemptyMs,nonemptyMs)
     assert.equal(stats.peak,peak)
     assert.equal(stats.backlogAt(stats.at),peak)
+    assert.deepEqual(domGap, duration ? {
+      startMs:start, endMs:end, durationMs:duration,
+      waitingAtStartCodePoints:receive.filter((t,i) => t<=start && commit[i]>start).length,
+      receivedInsideCodePoints:receive.filter(t => t>start && t<end).length,
+      receivedAtEndCodePoints:receive.filter(t => t===end).length,
+      nonemptyMs:waitingDuringGap
+    } : null)
   }
 })
 

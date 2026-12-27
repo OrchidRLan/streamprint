@@ -251,7 +251,7 @@ Use `-` for stdin and `--json` for a machine-readable summary. For example, to c
 node report.js - --json --max-first-ms 1000 --max-gap-ms 200 < .local/a.json
 ```
 
-The CLI and viewer use [the same metrics](shared/metrics.js). A valid input yields a report on stdout, including when a limit fails. JSON omits event arrays, file names and arbitrary metadata. Review aggregate timings and counts before sharing.
+The CLI and viewer use [the same metrics](shared/metrics.js). A valid input yields a report on stdout, including when a limit fails.
 
 Add [`--at-ms N`](#inspect-one-instant) for a snapshot from zero through the final recorded event. The JSON `at` object contains cumulative chunk and code point counts, plus the time of each track’s last event so far (`null` before the first). Paired recordings include `waitingCodePoints` and `oldestWaitMs`. An empty queue has no oldest wait (`null`). A new arrival can have waited zero milliseconds. Limits still apply to the entire recording.
 
@@ -262,6 +262,28 @@ Add [`--at-ms N`](#inspect-one-instant) for a snapshot from zero through the fin
 | 2 | Bad arguments, unreadable input, or a requested metric was unavailable. |
 
 A single chunk has no gap. Two chunks in one millisecond have a zero gap. Paired limits are unavailable for a single trace. An unavailable check takes precedence over a failed limit and appears as `actualMs: null` in JSON. Invalid input produces a diagnostic on stderr and no report.
+
+### Share a pause in a GitHub issue
+
+Generate [this Markdown report](examples/loopback/ui-report.md) from the recorded UI hold. The second check intentionally fails, so the command exits with code 1 after writing the file.
+
+```sh
+mkdir -p .local
+node report.js examples/loopback/ui.json --markdown --at-ms 812 --max-gap-ms 200 --max-ui-p95-ms 200 > .local/issue.md
+```
+
+During the longest gap between DOM writes, **did the app already have text to show?** The two recordings give different answers even though their pauses lasted almost exactly as long.
+
+| Recording | DOM gap | Waiting at start | Received strictly inside | Received at end | Time with text waiting |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Server hold](examples/loopback/server.json) | 848 ms | 0 | 0 | 25 | 0 ms |
+| [UI hold](examples/loopback/ui.json) | 846 ms | 0 | 24 | 1 | 812 ms |
+
+Counts are Unicode code points. The starting queue includes all events at the first timestamp. Arrivals at the final timestamp count separately because the recording cannot resolve their order within that millisecond. The numbers describe the app’s queue. Identifying the upstream cause requires other evidence.
+
+Paired JSON reports expose this interval as `domGap`. Ties use the earliest gap. With no positive interval between writes, `domGap` is `null`. The report still distinguishes a single write from simultaneous writes in `committed.maxGapMs`.
+
+Markdown and JSON omit event arrays, file names and arbitrary metadata. Review timings and counts before sharing. The reproduction command uses `trace.json` as a placeholder. Anyone rerunning it needs a separate copy of the same recording.
 
 ## What the clock measures
 

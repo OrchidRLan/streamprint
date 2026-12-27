@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
+import {readFileSync} from 'node:fs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const run = (args, input = '') => {
@@ -65,6 +66,9 @@ test('malformed input, invalid limits and missing files never echo private value
   for (const [args, input] of [
     [['private-input.json']],
     [['-','--json'],'{"private-input":'],
+    [['-','--markdown'],'{"private-input":'],
+    [['-','--markdown','--json'],single],
+    [['-','--markdown','--max-ui-wait-ms=private-input'],single],
     [['-'],Buffer.from([0xff])],
     [['-'],'{"version":1,"events":[["private-input",1]]}'],
     [['-','--max-gap-ms','-1'],single],
@@ -107,6 +111,8 @@ test('the 812 ms snapshot distinguishes two pauses and leaves full-trace checks 
     waitingCodePoints:0,oldestWaitMs:null
   })
   assert.deepEqual(server.checks.map(c=>c.status),['fail','pass'])
+  assert.deepEqual(server.domGap,{startMs:407,endMs:1255,durationMs:848,
+    waitingAtStartCodePoints:0,receivedInsideCodePoints:0,receivedAtEndCodePoints:25,nonemptyMs:0})
   const ui = at812('ui')
   assert.deepEqual(ui.at,{
     timeMs:812,
@@ -115,6 +121,65 @@ test('the 812 ms snapshot distinguishes two pauses and leaves full-trace checks 
     waitingCodePoints:12,oldestWaitMs:372
   })
   assert.deepEqual(ui.checks.map(c=>c.status),['pass','fail'])
+  assert.deepEqual(ui.domGap,{startMs:406,endMs:1252,durationMs:846,
+    waitingAtStartCodePoints:0,receivedInsideCodePoints:24,receivedAtEndCodePoints:1,nonemptyMs:812})
+})
+
+test('DOM gap uses the first tie, includes the remaining queue and separates both endpoint bursts', () => {
+  const input = JSON.stringify({version:1,kind:'receipt-commit',received:[[0,2],[0,3],[9,5],[10,2],[10,3]],
+    committed:[[0,1],[0,2],[10,4],[10,1],[20,7]]})
+  const result = run(['-','--json'],input)
+  assert.equal(result.status,0)
+  assert.deepEqual(JSON.parse(result.stdout).domGap,{startMs:0,endMs:10,durationMs:10,
+    waitingAtStartCodePoints:2,receivedInsideCodePoints:5,receivedAtEndCodePoints:5,nonemptyMs:10})
+  const prior = run(['examples/paired.json'])
+  assert.match(prior.stdout,/text waiting for 80 ms of 80 ms/)
+  assert.match(prior.stdout,/1 waiting at start · 1 received inside · 0 received at end/)
+})
+
+test('no positive DOM gap can mean a single write or several simultaneous writes', () => {
+  for (const [committed,expected] of [[[[10,2]],null],[[[10,1],[10,1]],0]]) {
+    const input = JSON.stringify({version:1,kind:'receipt-commit',received:[[0,2]],committed})
+    const report = JSON.parse(run(['-','--json'],input).stdout)
+    assert.equal(report.domGap,null)
+    assert.equal(report.committed.maxGapMs,expected)
+    assert.doesNotMatch(run(['-','--markdown'],input).stdout,/between DOM writes/)
+  }
+})
+
+test('Markdown issue report reproduces an intentional failure without including the original path', () => {
+  const file = 'examples/loopback/ui.json'
+  const result = run([file,'--markdown','--max-ui-p95-ms=0200','--at-ms','812','--max-gap-ms','200'])
+  assert.equal(result.status,1)
+  assert.equal(result.stderr,'')
+  assert.equal(result.stdout,readFileSync(new URL('../examples/loopback/ui-report.md',import.meta.url),'utf8'))
+  assert(!result.stdout.includes(file))
+  const flags = result.stdout.match(/node report\.js trace\.json (.+)/)[1].split(' ')
+  const replay = run(['-',...flags],readFileSync(root+file,'utf8'))
+  assert.equal(replay.status,1)
+  assert.equal(replay.stdout,result.stdout)
+})
+
+test('Markdown shows unavailable checks and an empty snapshot without inventing a DOM track', () => {
+  const result = run(['-','--markdown','--at-ms','0','--max-first-ms','60','--max-ui-wait-ms','20'],single)
+  assert.equal(result.status,2)
+  assert.match(result.stdout,/Checks · UNAVAILABLE/)
+  assert.match(result.stdout,/\| Receipt \| 0 \| 0 \| n\/a \|/)
+  assert.match(result.stdout,/\| 60 ms \| 80 ms \| FAIL \|/)
+  assert.match(result.stdout,/\| 20 ms \| n\/a \| UNAVAILABLE \|/)
+  assert.doesNotMatch(result.stdout,/DOM|private-input|\[80,3\]/)
+})
+
+test('Markdown output stays compact with 50,000 events per track and large counts', () => {
+  const received = Array.from({length:50000},(_,i) => [i,10000000])
+  const input = JSON.stringify({version:1,kind:'receipt-commit',received,metadata:'private-input',
+    committed:received.map(([t,n]) => [t+50000,n])})
+  const result = run(['-','--markdown','--at-ms','49999','--max-commit-gap-ms','1'],input)
+  assert.equal(result.status,0)
+  assert(result.stdout.length < 2000)
+  assert.match(result.stdout,/Waiting · 500000000000 code points · oldest wait 49999 ms/)
+  assert.match(result.stdout,/Checks · PASS/)
+  assert.doesNotMatch(result.stdout,/private-input|\[0,10000000\]/)
 })
 
 test('snapshot before text and at the last instant includes every simultaneous event', () => {

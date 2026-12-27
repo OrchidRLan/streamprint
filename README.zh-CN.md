@@ -81,6 +81,21 @@ node report.js examples/loopback/ui.json --max-gap-ms 200 --max-ui-p95-ms 200
 
 p95 按码点计算。第二次录制里，至少 95% 的码点在收到后的 747 ms 内写入了页面。即使指定了快照时间，阈值检查仍覆盖整份录制。详见[命令行参数和退出码](README.md#check-traces-in-ci)。
 
+### 给 GitHub Issue 附上测量结果
+
+两次停顿都接近 850 ms，期间应用收到了多少文字？在 **Server hold** 里，应用直到页面恢复写入的那一毫秒才收到 25 个码点。在 **UI hold** 里，应用在两次写入之间收到了 24 个码点，恢复写入时又收到 1 个。队列在这段 846 ms 的间隔里有 812 ms 处于非空状态。
+
+下面的命令生成[这份 Markdown 报告](examples/loopback/ui-report.md)。第二项检查会按预期失败，写完文件后退出码为 1。
+
+```sh
+mkdir -p .local
+node report.js examples/loopback/ui.json --markdown --at-ms 812 --max-gap-ms 200 --max-ui-p95-ms 200 > .local/issue.md
+```
+
+配对录制的 JSON 报告也会在 `domGap` 中给出最长写入间隔，遇到并列取最早的一段。起点积压量计入该毫秒内的全部事件，终点收到的文字单列，因为无法判断同一毫秒内的先后顺序。没有正长度间隔时，`domGap` 为 `null`。
+
+报告省略了原文件名、事件数组和自定义字段。时间和长度仍可能暴露使用规律，分享前请检查。复现命令中的 `trace.json` 是占位文件名，复现者需要另行取得同一份录制。
+
 ## 在本机跑一次小模型
 
 [这次实验](examples/stories)使用公开的 [stories260K 模型](https://huggingface.co/karpathy/tinyllamas/tree/0bd21da7698eaf29a0d7de3992de8a46ef624add/stories260K)，直接在 CPU 上逐步生成文字。应用收到同一个文本块时，两条记录共用一个接收时间。第一条立即写入 DOM，第二条等到浏览器下一次动画帧回调再一起写入。
