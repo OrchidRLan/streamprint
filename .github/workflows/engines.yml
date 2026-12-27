@@ -1,0 +1,36 @@
+name: Check viewer portability
+on:
+  push:
+    paths:
+      - '.github/workflows/engines.yml'
+      - 'dist/streamprint.zip'
+      - 'package*.json'
+      - 'tools/check-engines.cjs'
+      - 'tools/check-png.cjs'
+  pull_request:
+    paths:
+      - '.github/workflows/engines.yml'
+      - 'dist/streamprint.zip'
+      - 'package*.json'
+      - 'tools/check-engines.cjs'
+      - 'tools/check-png.cjs'
+permissions:
+  contents: read
+jobs:
+  portability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps webkit firefox
+      - name: Exercise the download and source in WebKit and Firefox
+        run: |
+          unzip dist/streamprint.zip -d "$RUNNER_TEMP/streamprint"
+          node tools/check-engines.cjs "$RUNNER_TEMP/streamprint/streamprint.html"
+          node tools/check-engines.cjs

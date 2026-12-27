@@ -39,8 +39,11 @@ svg{cursor:crosshair}
   #backlog{height:95px}
   #paired:not([hidden]) + #rows svg{height:110px}
 }
-#recording{appearance:none;border:1px solid #a5a69f;border-radius:24px;cursor:pointer;color:#20211e;background:linear-gradient(45deg,transparent 50%,#20211e 51%) right 15px center / 5px 5px no-repeat,linear-gradient(135deg,#20211e 50%,transparent 51%) right 10px center / 5px 5px no-repeat;padding:10px 25px 10px 12px;font:12px ui-monospace,monospace;width:123px}
-#recording:hover{border-color:#222}
+/* WebKit's native popup can ignore min-height and shrink to 18px. */
+#recording,#speed{appearance:none;border:1px solid #a5a69f;border-radius:24px;cursor:pointer;color:#20211e;background:linear-gradient(45deg,transparent 50%,#20211e 51%) right 15px center / 5px 5px no-repeat,linear-gradient(135deg,#20211e 50%,transparent 51%) right 10px center / 5px 5px no-repeat;font:12px ui-monospace,monospace}
+#recording{padding:10px 25px 10px 12px;width:123px}
+#speed{padding:6px 24px 6px 10px;width:82px}
+#recording:hover,#speed:hover{border-color:#222}
 .switch{display:flex;border:1px solid #075f55;border-radius:24px}
 #paired .switch button{border:0;background:transparent}
 #paired .switch button[aria-pressed=true]{background:#075f55;color:white}
@@ -66,10 +69,10 @@ svg[hidden]{display:none}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #run[aria-disabled=true]{opacity:.5;cursor:wait}
 @media(max-width:700px),(pointer:coarse){
-  button,.upload,#time,#recording,.readout button{min-height:44px}
+  button,.upload,#time,#recording,#speed,.readout button{min-height:44px}
 }
 @media(forced-colors:active){
-  #recording{appearance:auto;background:none}
+  #recording,#speed{appearance:auto;background:none}
   #paired .switch button[aria-pressed=true]{font-weight:bold;text-decoration:underline 2px;text-underline-offset:4px}
 }
 .pair-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -81,7 +84,6 @@ svg[hidden]{display:none}
 #modelControls:not([hidden]) ~ #queueReadout{min-width:23ch}
 #modelCounts{flex:auto;line-height:1.45;font-variant-numeric:tabular-nums}
 #modelControls label{display:flex;align-items:center;gap:7px;font-size:12px}
-#speed{font:12px ui-monospace,monospace;cursor:pointer;color:inherit;background:transparent;padding:6px;border:1px solid #a5a69f;border-radius:20px}
 @media(max-width:700px){
   #summary{white-space:pre-line}
   #modelControls:not([hidden]) ~ #queueReadout{font-size:11px}
@@ -89,9 +91,8 @@ svg[hidden]{display:none}
   #modelCounts{order:3;flex-basis:100%;font-size:11px}
   #modelControls .switch button{padding-inline:8px;font-size:11px}
   #modelControls label{gap:3px;font-size:11px}
-  #speed{font-size:11px;padding:5px}
+  #speed{font-size:11px;padding:5px 23px 5px 9px;width:74px}
 }
-@media(max-width:700px),(pointer:coarse){#speed{min-height:44px}}
 #poster{color:#f6f5ef;background:#101827;border-color:#101827}
 #poster:hover{color:#deff63}
 @media(max-width:375px){

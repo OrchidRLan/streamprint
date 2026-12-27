@@ -320,6 +320,18 @@ node tools/check-viewer.cjs .local/standalone/streamprint.html
 
 The tests disable networking, exercise three viewport widths, run the UI demo, validate downloads and replacement imports, and check for unexpected HTTP requests. They decode downloaded PNGs, sample both palettes and simulate a slow or failed image encoder. They also cover keyboard focus, touch targets, delayed reads and error messages. The archive test checks for other local file requests. Both browser tools accept an optional `CHROMIUM_PATH` to use an existing Chromium executable.
 
+### Check WebKit and Firefox
+
+After the npm install and extraction above, run the shorter [portability checks](tools/check-engines.cjs) on both editions.
+
+```sh
+npx playwright install webkit firefox
+node tools/check-engines.cjs .local/standalone/streamprint.html
+node tools/check-engines.cjs
+```
+
+The checks exercise a desktop viewport and a simulated 320 × 568 touch screen, including a rotation to landscape. They verify touch targets, the CPU recording, file import, peak navigation and downloaded PNG pixels. Both engines block HTTP and HTTPS through Playwright routes. The WebKit check leaves Playwright’s offline switch off because it also blocked local file and blob reads in our tests. These are headless browser checks. Physical phones may handle local HTML files and downloads differently.
+
 ### Stress-test replay
 
 Run the optional [browser benchmark](tools/replay-bench.cjs) with `node tools/replay-bench.cjs`. It imports two synthetic 50,000-event traces, warms up for five frames, then scrubs for 60 frames. It reports the input handler time and the interval between animation frame callbacks. Compare the same browser, machine and display settings across revisions. Handler time alone misses SVG rasterization costs. Add `--paired` for Flow or `--paired --backlog` for Backlog. Both use the same simulated 101 ms commit delay.
