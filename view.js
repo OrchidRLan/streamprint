@@ -159,19 +159,22 @@ function show(position) {
   $('clock').textContent = ms(position)
   const x = xAt(position, width)
   let description = ms(position)
+  const current = paired?.snapshot(position)
   if (paired) {
-    const waiting = paired.backlogAt(position)
+    const {waitingCodePoints:waiting,oldestWaitMs} = current
     const quantity = number.format(waiting) + (waiting === 1 ? ' code point waiting' : ' code points waiting')
     $('queue').textContent = quantity
+    $('oldest').textContent = 'Oldest wait '+ms(oldestWaitMs)
     if (viewMode === 'flow') showFlow(position,x)
     else {
       $('queueCursor').setAttribute('transform', 'translate('+x+' 0)')
       $('queuePoint').setAttribute('cy', queueY(waiting,queueHeight))
     }
     description += ', '+quantity
+    if (waiting) description += ', oldest wait '+ms(oldestWaitMs)
   }
   traces.forEach((t, i) => {
-    const count = arrivalsAt(t.events, position)
+    const count = current ? (i ? current.committed : current.received).chunks : arrivalsAt(t.events, position)
     $('clip'+i).setAttribute('width', count === t.events.length ? width : x)
     $('cursor'+i).setAttribute('transform', 'translate('+x+' 0)')
     const chunks = number.format(count)

@@ -91,3 +91,68 @@ test('enforce byte limits when reading from a pipe', () => {
   assert.equal(tooLarge.status,2)
   assert.match(tooLarge.stderr,/4 MB/)
 })
+
+test('the 812 ms snapshot distinguishes two pauses and leaves full-trace checks intact', () => {
+  const at812 = name => {
+    const result = run(['examples/loopback/'+name+'.json','--json','--at-ms','812',
+      '--max-gap-ms','200','--max-ui-p95-ms','200'])
+    assert.equal(result.status,1)
+    return JSON.parse(result.stdout)
+  }
+  const server = at812('server')
+  assert.deepEqual(server.at,{
+    timeMs:812,
+    received:{chunks:12,codePoints:12,lastMs:407},
+    committed:{chunks:12,codePoints:12,lastMs:407},
+    waitingCodePoints:0,oldestWaitMs:null
+  })
+  assert.deepEqual(server.checks.map(c=>c.status),['fail','pass'])
+  const ui = at812('ui')
+  assert.deepEqual(ui.at,{
+    timeMs:812,
+    received:{chunks:24,codePoints:24,lastMs:810},
+    committed:{chunks:12,codePoints:12,lastMs:406},
+    waitingCodePoints:12,oldestWaitMs:372
+  })
+  assert.deepEqual(ui.checks.map(c=>c.status),['pass','fail'])
+})
+
+test('snapshot before text and at the last instant includes every simultaneous event', () => {
+  const input = JSON.stringify({version:1,kind:'receipt-commit',received:[[1,2],[1,1]],
+    committed:[[1,1],[2,1],[2,1]]})
+  const at = time => JSON.parse(run(['-','--at-ms='+time,'--json'],input).stdout).at
+  assert.deepEqual(at(0).received,{chunks:0,codePoints:0,lastMs:null})
+  assert.equal(at(0).oldestWaitMs,null)
+  assert.deepEqual(at(1),{timeMs:1,received:{chunks:2,codePoints:3,lastMs:1},
+    committed:{chunks:1,codePoints:1,lastMs:1},waitingCodePoints:2,oldestWaitMs:0})
+  assert.deepEqual(at(2).committed,{chunks:3,codePoints:3,lastMs:2})
+  assert.equal(at(2).waitingCodePoints,0)
+  assert.equal(at(2).oldestWaitMs,null)
+})
+
+test('snapshot finds the oldest uncommitted code point inside a partially committed chunk', () => {
+  const result = run(['examples/paired.json','--at-ms','200'])
+  assert.equal(result.status,0)
+  assert.match(result.stdout,/At 200 ms/)
+  assert.match(result.stdout,/Committed +1 chunk · 4 code points · last 200 ms/)
+  assert.match(result.stdout,/Waiting +1 code point · oldest wait 40 ms/)
+})
+
+test('single-trace snapshots omit UI statistics and user-supplied metadata', () => {
+  const result = run(['-','--at-ms','100','--json'],single)
+  assert.equal(result.status,0)
+  assert(!result.stdout.includes('private'))
+  assert.deepEqual(JSON.parse(result.stdout).at,{
+    timeMs:100,received:{chunks:2,codePoints:5,lastMs:100}
+  })
+})
+
+test('a snapshot needs one whole millisecond inside the recording', () => {
+  for (const args of [['--at-ms','0','--at-ms','1'],['--at-ms','451'],['--at-ms=-1'],
+    ['--at-ms=0.1'],['--at-ms=private-input']]) {
+    const result = run(['-','--json',...args],single)
+    assert.equal(result.status,2)
+    assert.equal(result.stdout,'')
+    assert(!result.stderr.includes('private-input'))
+  }
+})

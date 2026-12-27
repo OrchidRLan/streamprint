@@ -87,6 +87,10 @@ test('aggregate delay and pending counts match a per-code-point oracle across ra
     for (let t=0; t<=shown; t++) {
       const backlog = receive.filter((r,i) => r<=t && commit[i]>t).length
       assert.equal(stats.backlogAt(t),backlog)
+      const cursor = stats.snapshot(t)
+      const first = receive.findIndex((r,i) => r<=t && commit[i]>t)
+      assert.equal(cursor.waitingCodePoints,backlog)
+      assert.equal(cursor.oldestWaitMs,first === -1 ? null : t-receive[first])
       if (backlog) nonemptyMs++
       peak = Math.max(peak,backlog)
     }
@@ -102,6 +106,9 @@ test('memory use follows event count, even for a 500 billion code point trace', 
   assert.equal(stats.flow.length,128)
   assert(stats.flow.every(([a,b]) => b-a === 50000))
   assert.equal(stats.peak,500000000000)
+  assert.equal(stats.snapshot(49999).waitingCodePoints,500000000000)
+  assert.equal(stats.snapshot(99998).oldestWaitMs,49999)
+  assert.equal(stats.snapshot(99999).oldestWaitMs,null)
   assert.equal(stats.p95,50000)
 })
 

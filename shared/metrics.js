@@ -3,6 +3,8 @@ function summarize(trace) {
     throw Error('Expected a v1 trace with 1–50,000 events.')
   let previous=0, total=0, gap=null, from=0
   const events=[]
+  // One cumulative count per event. Traces can exceed 32-bit totals.
+  const ends = new Float64Array(trace.events.length)
   for(const item of trace.events) {
     if(!Array.isArray(item)||item.length!==2) throw Error('Expected [milliseconds, code points].')
     const [time,size]=item
@@ -11,9 +13,24 @@ function summarize(trace) {
     if(events.length && (gap===null || time-previous>gap)) {gap=time-previous;from=previous}
     previous=time
     total+=size
+    ends[events.length]=total
     events.push([time,size])
   }
-  return {events,first:events[0][0],end:previous,total,gap,from}
+  function through(timeMs) {
+    const chunks = arrivalsAt(events,timeMs)
+    return {chunks,codePoints:chunks ? ends[chunks-1] : 0,lastMs:chunks ? events[chunks-1][0] : null}
+  }
+  // Locate a zero-based text offset, including partial chunk boundaries.
+  function timeAtOffset(offset) {
+    let left = 0, right = ends.length
+    while (left < right) {
+      const mid = (left + right) >>> 1
+      if (ends[mid] <= offset) left = mid + 1
+      else right = mid
+    }
+    return events[left]?.[0]
+  }
+  return {events,first:events[0][0],end:previous,total,gap,from,through,timeAtOffset}
 }
 
 // Upper bound includes every event in a burst at the cursor's timestamp.
@@ -102,7 +119,15 @@ function analyzePair(pair) {
     if (pending > peak) { peak = pending; at = time }
   }
   const backlogAt = t => steps[arrivalsAt(steps,t)-1]?.[1] ?? 0
-  return {traces, flow, p95, max:delays.at(-1), peak, at, nonemptyMs, steps, backlogAt}
+  function snapshot(timeMs) {
+    const received = a.through(timeMs)
+    const committed = b.through(timeMs)
+    const waitingCodePoints = received.codePoints - committed.codePoints
+    // FIFO means the next uncommitted position is the oldest waiting one.
+    const oldestWaitMs = waitingCodePoints ? timeMs-a.timeAtOffset(committed.codePoints) : null
+    return {timeMs,received,committed,waitingCodePoints,oldestWaitMs}
+  }
+  return {traces, flow, p95, max:delays.at(-1), peak, at, nonemptyMs, steps, backlogAt,snapshot}
 }
 
 // Dense step plots need the extrema AND the final state of each pixel

@@ -4,7 +4,7 @@
 
 Replay two streams side by side, or track a single response from app receipt to DOM update. Scrub to a pause and export a print for a bug report. The viewer runs directly from disk. The optional Node.js probe saves timing and text lengths without saving the prompt, response text, endpoint or API key.
 
-**[Download the offline viewer ↓](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip)** · [Reproduce the experiment](#where-did-the-pause-start) · [Capture a stream](#capture-your-own-http-stream) · [Measure UI delay](#is-text-waiting-inside-the-app) · [Check traces in CI](#check-traces-in-ci)
+**[Download the offline viewer ↓](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip)** · [中文上手指南](README.zh-CN.md) · [Reproduce the experiment](#where-did-the-pause-start) · [Capture a stream](#capture-your-own-http-stream) · [Measure UI delay](#is-text-waiting-inside-the-app) · [Check traces in CI](#check-traces-in-ci)
 
 ![The UI hold recording at 812 ms. Twelve code points have arrived in the app and are waiting for a DOM update.](examples/preview.png)
 
@@ -12,7 +12,7 @@ Replay two streams side by side, or track a single response from app receipt to 
 
 Unzip the download and open **streamprint.html** in a browser. Everything runs in that one file. You can disconnect from the network. If you cloned the repo, open **index.html** instead.
 
-To reproduce the screenshot, open the **HTTP pair** menu and choose **UI hold**. Click halfway across **Flow**. At 812 ms, 12 code points are waiting. The dark curves connect those arrivals to a later DOM write. Switch to **Backlog** at the same position, then choose **Jump to peak**. Compare **Server hold** at the midpoint. Its queue is empty because the text has yet to arrive.
+To reproduce the screenshot, open the **HTTP pair** menu and choose **UI hold**. Click halfway across **Flow**. At 812 ms, 12 code points are waiting. **Oldest wait** shows that the first of them has already waited 372 ms. The dark curves connect those arrivals to a later DOM write. Switch to **Backlog** at the same position, then choose **Jump to peak**. Compare **Server hold** at the midpoint. Its queue is empty because the text has yet to arrive.
 
 For the original two-request comparison, choose **HTTP pair** and press **Replay**. Watch the orange row at about 1.0 s. It goes quiet, then many chunks land together near 2.1 s. Both rows share a millisecond axis. Choose **Jump to gap** to pause at the start of the longest gap, then **Resume** to watch it unfold. The counters include all arrivals at the current millisecond, even if strokes overlap. Stroke heights scale with the square root of Unicode code points and are capped for legibility. When there are more chunks than horizontal pixels, the viewer keeps the largest chunk per pixel column. Metrics and SVG exports use every arrival.
 
@@ -37,12 +37,21 @@ Read each row from left to right. Blue dots mark app receipts, orange dots mark 
 - **Server hold.** Both tracks go quiet. At 1,255 ms, 25 code points arrive and reach the DOM within the same recorded millisecond.
 - **UI hold.** The blue dots keep coming. The lines converge on one DOM append. Halfway through that pause the app already has text it could display. The 95th percentile wait is 747 ms.
 
-You can inspect the saved runs with Node.js alone. Both commands deliberately exit with code 1. The first exceeds the receipt gap limit and the second exceeds the UI wait limit.
+### Inspect one instant
+
+Reproduce the screenshot in a terminal with Node.js 22 or later. These commands use the saved recordings and need no dependencies or network.
 
 ```sh
-node report.js examples/loopback/server.json --max-gap-ms 200 --max-ui-p95-ms 200
-node report.js examples/loopback/ui.json --max-gap-ms 200 --max-ui-p95-ms 200
+node report.js examples/loopback/server.json --at-ms 812
+node report.js examples/loopback/ui.json --at-ms 812
 ```
+
+| At 812 ms | Received | Committed | Waiting | Age of oldest waiting code point |
+| --- | ---: | ---: | ---: | ---: |
+| Server hold | 12 | 12 | 0 | n/a |
+| UI hold | 24 | 12 | 12 | 372 ms |
+
+The first uncommitted code point arrived at 440 ms. It has waited 372 ms at the cursor and will wait 812 ms in total before the DOM update at 1,252 ms. These counts include all events at the chosen millisecond, even when several chunks arrive together.
 
 ### Run the experiment
 
@@ -191,6 +200,8 @@ node report.js - --json --max-first-ms 1000 --max-gap-ms 200 < .local/a.json
 ```
 
 The CLI and viewer use [the same metrics](shared/metrics.js). A valid input yields a report on stdout, including when a limit fails. JSON omits event arrays, file names and arbitrary metadata. Review aggregate timings and counts before sharing.
+
+Add [`--at-ms N`](#inspect-one-instant) for a snapshot from zero through the final recorded event. The JSON `at` object contains cumulative chunk and code point counts, plus the time of each track’s last event so far (`null` before the first). Paired recordings include `waitingCodePoints` and `oldestWaitMs`. An empty queue has no oldest wait (`null`). A new arrival can have waited zero milliseconds. Limits still apply to the entire recording.
 
 | Exit | Meaning |
 | --- | --- |

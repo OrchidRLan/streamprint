@@ -1,5 +1,6 @@
 // Run with Playwright and Chromium installed. The viewer loads from file://.
 const assert = require('node:assert/strict')
+const {execFileSync} = require('node:child_process')
 const {readFile} = require('node:fs/promises')
 const {pathToFileURL} = require('node:url')
 const {resolve} = require('node:path')
@@ -42,7 +43,8 @@ async function check(browser, width) {
   for (const mode of ['steady','server','ui']) {
     await page.selectOption('#recording',mode)
     await fits()
-    const example = await readFile(resolve(__dirname,'../examples/loopback/'+mode+'.json'),'utf8')
+    const path = resolve(__dirname,'../examples/loopback/'+mode+'.json')
+    const example = await readFile(path,'utf8')
     assert.deepEqual(JSON.parse(await download('#json')),JSON.parse(example))
     assert.match(await page.getAttribute('#flow','aria-label'), /All 48 code points/)
     assert(!await page.isVisible('#backlog'))
@@ -69,6 +71,20 @@ async function check(browser, width) {
     await page.click('#flowTab')
     assert(!await page.isVisible('#backlog'))
     assert.equal(await page.textContent('#queue'), waiting)
+    if (width === 1280) {
+      // Reproduce the same instant through the CLI and the offline viewer.
+      const {at} = JSON.parse(execFileSync(process.execPath, [
+        resolve(__dirname,'../report.js'),path,'--at-ms','812','--json'
+      ],{timeout:10000,encoding:'utf8'}))
+      await page.locator('#time').evaluate((el,t) => {
+        el.value=t
+        el.dispatchEvent(new Event('input'))
+      },at.timeMs)
+      assert.equal(await page.textContent('#count0'),String(at.received.chunks))
+      assert.equal(await page.textContent('#count1'),String(at.committed.chunks))
+      assert.equal(parseInt(await page.textContent('#queue')),at.waitingCodePoints)
+      assert.equal(await page.textContent('#oldest'),'Oldest wait '+(at.oldestWaitMs === null ? 'n/a' : at.oldestWaitMs+' ms'))
+    }
   }
   await page.locator('#run').press('Enter')
   await page.waitForSelector('#experiment')
@@ -103,15 +119,15 @@ async function check(browser, width) {
   await page.click('#peak')
   assert.equal(await page.inputValue('#time'),'50')
   assert.match(await page.textContent('#queue'),/^6 code points waiting/)
-  assert.equal(await page.getAttribute('#time','aria-valuetext'),'50 ms, 6 code points waiting, A 2 chunks, B 0 chunks')
+  assert.equal(await page.getAttribute('#time','aria-valuetext'),'50 ms, 6 code points waiting, oldest wait 40 ms, A 2 chunks, B 0 chunks')
   assert.equal(await page.textContent('#inspection'),await page.getAttribute('#time','aria-valuetext'))
   await page.locator('#time').press('ArrowLeft')
   assert.equal(await page.textContent('#inspection'),'')
   assert.equal(await page.inputValue('#time'),'49')
   await page.keyboard.press('Enter')
   assert.equal(await focused(),'time')
-  assert.equal(await page.textContent('#inspection'),'49 ms, 2 code points waiting, A 1 chunk, B 0 chunks')
-  assert.match(await page.locator('#inspection').ariaSnapshot(),/49 ms, 2 code points waiting, A 1 chunk, B 0 chunks/)
+  assert.equal(await page.textContent('#inspection'),'49 ms, 2 code points waiting, oldest wait 39 ms, A 1 chunk, B 0 chunks')
+  assert.match(await page.locator('#inspection').ariaSnapshot(),/49 ms, 2 code points waiting, oldest wait 39 ms, A 1 chunk, B 0 chunks/)
   assert.match(await page.textContent('#queue'),/^2 code points waiting/)
   assert.equal(await page.getAttribute('#queueCursor','transform'),await page.getAttribute('#cursor0','transform'))
   await page.keyboard.press('Home')

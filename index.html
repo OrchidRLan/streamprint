@@ -14,7 +14,8 @@
 #paired:not([hidden]),#experiment:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:12px 0;min-height:52px}
 #paired{font:13px ui-monospace,monospace;border-bottom:1px solid #b7b7ad}
 #paired button{padding:7px 11px}
-#queue{flex:auto;font-variant-numeric:tabular-nums}
+#queueReadout{flex:auto;font-variant-numeric:tabular-nums;line-height:1.45}
+#oldest{display:block;color:#545550;font-size:12px}
 #experiment{min-height:200px;align-content:center}
 #experiment div{width:100%;min-height:64px;line-height:1.45}
 #experiment b{display:block;font:12px ui-monospace,monospace;margin:0 0 6px}
@@ -33,7 +34,7 @@ svg{cursor:crosshair}
 #time{min-height:28px}
 @media(max-width:700px){
   #paired strong{font-size:17px}
-  #queue{width:auto;font-size:11px}
+  #queue,#oldest{width:auto;font-size:11px}
   #queueStats{font-size:11px}
   #backlog{height:95px}
   #paired:not([hidden]) + #rows svg{height:110px}
@@ -100,7 +101,7 @@ svg[hidden]{display:none}
     <button id="flowTab" aria-pressed="true" aria-controls="flow">Flow</button>
     <button id="backlogTab" aria-pressed="false" aria-controls="backlog">Backlog</button>
   </div>
-  <span id="queue"></span>
+  <span id="queueReadout"><span id="queue"></span><span id="oldest"></span></span>
   <button id="peak">Jump to peak</button>
   <button id="json">↓ Save pair</button>
   <svg id="flow" role="img"></svg>
