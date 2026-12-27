@@ -1,6 +1,9 @@
 // Loopback-only CLI checks. The child receives synthetic credentials and text.
 import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
+import {mkdtemp,readFile,readdir,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {once} from 'node:events'
 import {execFile, execFileSync} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -8,7 +11,9 @@ import assert from 'node:assert/strict'
 import {emitMessages} from './messages-fixture.js'
 
 const run = promisify(execFile)
+let requests = 0
 const server = createServer(async (req,res) => {
+  requests++
   let input = ''
   for await (const chunk of req) input += chunk
   const payload = JSON.parse(input)
@@ -56,11 +61,48 @@ server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const cli = fileURLToPath(new URL('../probe.js', import.meta.url))
 const report = fileURLToPath(new URL('../report.js', import.meta.url))
-const probe = path => run(process.execPath, [cli, 'http://127.0.0.1:'+server.address().port+path,'mock'],{
+const probe = (path,...flags) => run(process.execPath, [cli, 'http://127.0.0.1:'+server.address().port+path,'mock',...flags],{
   timeout: 10000,
   env: {STREAMPRINT_KEY:'PRIVATE_KEY',STREAMPRINT_MESSAGES_KEY:'PRIVATE_MESSAGES_KEY',STREAMPRINT_PROMPT:'PRIVATE_IN'}
 })
+
+async function checkOutput() {
+  const dir = await mkdtemp(join(tmpdir(),'streamprint-'))
+  try {
+    const name = 'PRIVATE name 雨.json'
+    const file = join(dir,name)
+    const before = requests
+    for (const flags of [['--out'],['--out='],['--out',file,'--out',file],
+      ['--ot',file],['PRIVATE_EXTRA'],['--help']]) {
+      await assert.rejects(probe('/api/chat',...flags),
+        {code:1,stdout:'',stderr:'Invalid arguments. Run node probe.js --help.\n'})
+    }
+    await assert.rejects(probe('/api/chat','--out',join(dir,'PRIVATE_PARENT','a.json')),
+      {code:1,stdout:'',stderr:'Cannot access the output directory.\n'})
+    assert.equal(requests,before)
+    await assert.rejects(probe('/api/chat?partial','--out',file),
+      {code:1,stdout:'',stderr:'Ollama output reached the token limit\n'})
+    assert.deepEqual(await readdir(dir),[])
+    assert.equal(requests,before+1)
+    const {stdout,stderr} = await probe('/api/chat','--out='+file)
+    assert.equal(stdout,'')
+    assert.equal(stderr,'')
+    const saved = await readFile(file,'utf8')
+    assert(!saved.includes('PRIVATE'))
+    const result = execFileSync(process.execPath,[report,file,'--json'],{encoding:'utf8',timeout:10000})
+    assert.equal(JSON.parse(result).received.codePoints,11)
+    await assert.rejects(probe('/api/chat','--out',file),
+      {code:1,stdout:'',stderr:'Output already exists. Choose a new file.\n'})
+    assert.equal(requests,before+2)
+    assert.deepEqual(await readdir(dir),[name])
+    assert.equal(await readFile(file,'utf8'),saved)
+    console.log('PASS file capture, existing output and invalid arguments before HTTP')
+  } finally {
+    await rm(dir,{recursive:true,force:true})
+  }
+}
 try {
+  await checkOutput()
   for (const [path,n] of [['/api/generate',11],['/api/chat',11],['/v1/chat/completions',2],['/v1/responses',11],['/v1/messages',11]]) {
     const {stdout,stderr} = await probe(path)
     assert.equal(stderr,'')

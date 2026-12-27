@@ -205,11 +205,21 @@ Use Node.js 22 or later. No npm packages are required. With Ollama already servi
 
 ```sh
 mkdir -p .local
-node probe.js http://127.0.0.1:11434/api/chat llama3.2 > .local/a.json
-node probe.js http://127.0.0.1:11434/api/chat llama3.2 > .local/b.json
+node probe.js http://127.0.0.1:11434/api/chat llama3.2 --out .local/a.json
+node probe.js http://127.0.0.1:11434/api/chat llama3.2 --out .local/b.json
 ```
 
-Import the files into A and B. Use the full URL for your model server.
+After each command succeeds, use **Import A** and **Import B** to compare the files. Use the full URL for your model server.
+
+**Keeping earlier runs safe.** Choose a new file name for each capture. `--out` checks for an existing file, directory or symlink before sending the request. An incomplete response creates no trace. Shell redirection with `>` can truncate a previous recording before the probe starts.
+
+The [file writer](save-trace.js) creates a temporary sibling after successful capture, closes it and uses a hard link to publish the complete JSON. This requires a writable directory on a filesystem that supports hard links. Concurrent requests can both run, but only one can claim the same file name. A storage failure can still happen after a provider has processed the request.
+
+Omit `--out` to send the JSON to stdout. For a terminal check without saving a recording, pipe it straight to the reporter.
+
+```sh
+node probe.js http://127.0.0.1:11434/api/chat llama3.2 | node report.js -
+```
 
 | Endpoint | Probe input | Visible text | Required end marker |
 | --- | --- | --- | --- |
@@ -219,7 +229,7 @@ Import the files into A and B. Use the full URL for your model server.
 | [OpenAI Responses](https://developers.openai.com/api/docs/guides/streaming-responses) · `/v1/responses` | `input` | `response.output_text.delta` | `response.completed` |
 | [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) · `/v1/messages` | `messages`, `max_tokens: 1024` | `text_delta` in text blocks | Accepted stop reason and `message_stop` |
 
-**A stream can end cleanly with a cut-off answer.** For example, a token limit can terminate generation before the last SSE marker arrives. The probe rejects explicit truncation even after receiving text. It exits with code 1, writes a short diagnostic to stderr and leaves stdout empty. Check the exit code before importing the redirected file. Run `node tools/check-http.js` to exercise successful and incomplete streams locally.
+**A stream can end cleanly with a cut-off answer.** For example, a token limit can terminate generation before the last SSE marker arrives. The probe rejects explicit truncation even after receiving text. It exits with code 1, writes a short diagnostic to stderr and leaves stdout empty. Run `node tools/check-http.js` to exercise successful and incomplete streams locally.
 
 Remote endpoints require HTTPS. They receive your prompt and may incur provider charges. Set `STREAMPRINT_PROMPT` to override the default rain prompt. Redirects are disabled. Only supply credentials for a host you trust.
 
