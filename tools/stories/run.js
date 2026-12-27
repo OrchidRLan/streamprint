@@ -6,11 +6,12 @@ import {setImmediate as yieldTurn} from 'node:timers/promises'
 import {readFile, mkdtemp, writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {basename,join} from 'node:path'
-import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import metrics from '../../shared/metrics.js'
 import {renderDial} from '../../shared/print.js'
-import {directory,expected,loadStories,steps} from './model.js'
+import {directory,expected,loadStories} from './model.js'
+import {printStudy,runOptions,summarizeTrials} from './trials.js'
+import {renderStudy} from './plot.js'
 
 async function stream(res,decode) {
   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store'})
@@ -96,41 +97,48 @@ async function measure(expected) {
   return {immediate:immediate.finish(),frame:frame.finish()}
 }
 
-async function run() {
-  if (process.argv.slice(2).some(arg=>arg!=='--check')) throw Error('Usage: node tools/stories/run.js [--check]')
-  const decode = await loadStories()
+async function trial(browser,decode) {
   const server = await localServer(decode)
-  let browser
+  let page
   try {
-    browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
-    const page = await browser.newPage()
+    page = await browser.newPage()
     await page.goto('http://127.0.0.1:'+server.address().port)
-    const traces = await page.evaluate(measure,expected)
-    assert.deepEqual(traces.immediate.received,traces.frame.received)
-    assert.equal(traces.immediate.committed.length,steps)
-    console.log('Verified both DOM outputs against the greedy reference.')
-    console.log('Node',process.version,'· Chromium',browser.version())
-    console.table(Object.entries(traces).map(([policy,trace]) => {
-      const stats = metrics.analyzePair(trace)
-      const [a,b] = stats.traces
-      assert.equal(a.events.length,steps)
-      assert.equal(a.total,565)
-      return {policy,receipts:a.events.length,writes:b.events.length,firstMs:a.first,
-        lastReceiptMs:a.end,lastWriteMs:b.end,p95Ms:stats.p95,maxWaitMs:stats.max,peak:stats.peak}
-    }))
-    if (!process.argv.includes('--check')) {
-      const dir = await mkdtemp(join(fileURLToPath(directory),'run-'))
-      for (const [policy,trace] of Object.entries(traces)) {
-        await writeFile(join(dir,policy+'.json'),JSON.stringify(trace)+'\n')
-        await writeFile(join(dir,policy+'.svg'),renderDial(metrics.analyzePair(trace)))
-      }
-      console.log('Saved timing data and prints in .local/stories/'+basename(dir))
-    }
+    return await page.evaluate(measure,expected)
   } finally {
     server.close()
     server.closeAllConnections()
-    await browser?.close()
+    await page?.close()
   }
+}
+
+async function run() {
+  const {count,check} = runOptions(process.argv.slice(2))
+  const decode = await loadStories()
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+  const trials = []
+  try {
+    for (let i=0; i<count; i++) trials.push(await trial(browser,decode))
+  } finally {
+    await browser.close()
+  }
+  const study = summarizeTrials(trials)
+  console.log('Verified both DOM outputs against the greedy reference in every trial (256 pieces, 565 code points).')
+  console.log('Node',process.version,'· Chromium',browser.version())
+  printStudy(study)
+  if (check) return
+  const dir = await mkdtemp(join(fileURLToPath(directory),'run-'))
+  if (count===1) {
+    for (const [policy,trace] of Object.entries(trials[0])) {
+      await writeFile(join(dir,policy+'.json'),JSON.stringify(trace)+'\n')
+      await writeFile(join(dir,policy+'.svg'),renderDial(metrics.analyzePair(trace)))
+    }
+  } else {
+    const lines = trials.flatMap(({immediate,frame})=>[JSON.stringify(immediate),JSON.stringify(frame)])
+    await writeFile(join(dir,'trials.ndjson'),lines.join('\n')+'\n')
+    await writeFile(join(dir,'summary.json'),JSON.stringify(study,null,2)+'\n')
+    await writeFile(join(dir,'trials.svg'),renderStudy(trials))
+  }
+  console.log('Saved results in .local/stories/'+basename(dir))
 }
 
 run().catch(error => {

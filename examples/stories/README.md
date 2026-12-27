@@ -26,6 +26,39 @@ node report.js examples/stories/immediate.json --at-ms 50
 node report.js examples/stories/frame.json --at-ms 50
 ```
 
+## Does the result repeat?
+
+We ran a separate series of 12 consecutive requests. **The text arrived sooner in later trials, but more of it waited for a frame at once.** In trial 1, the last piece arrived at 93 ms and the queue peaked at 116 code points. In trial 5, the last piece arrived at 61 ms and the queue peaked at 198. Both trials had a p95 wait of 15 ms. When investigating a stream, check the queue size alongside the wait time.
+
+![Twelve per-frame queues on one time scale. The first two trials needed six DOM writes and the next ten needed four. Peak queues ranged from 116 to 198 code points.](trials.svg)
+
+The blue triangle marks the last receipt. Each orange dot marks a DOM write. All rows use the same height scale. The table gives the minimum, median and maximum **across trials**. Each trial has its own p95 over 565 code points.
+
+| Policy | Writes | p95 wait (ms) | Longest wait (ms) | Peak queue (code points) |
+| --- | ---: | ---: | ---: | ---: |
+| Per delta | 256 / 256 / 256 | 0 / 0 / 0 | 0 / 0 / 1 | 0 / 0 / 2 |
+| Per frame | 4 / 4 / 6 | 14 / 15 / 16 | 17 / 18 / 18 | 116 / 193 / 198 |
+
+Every trial used a fresh page, decoder cache and loopback server in the same Node and Chromium processes. Both DOM outputs matched the reference in all 12 trials. We retained the first trial and every subsequent trial in order. Runtime warm-up and scheduling may affect delivery. This series cannot isolate their effects.
+
+### Recompute from the recordings
+
+The [24 timing records](trials.ndjson) are standard pairs, one JSON object per line. Each trial occupies two lines, per delta followed by per frame. Node.js 22 or newer can reproduce the table and chart without model files, a browser or an npm install.
+
+```sh
+node tools/stories/summary.js examples/stories/trials.ndjson
+node tools/stories/summary.js examples/stories/trials.ndjson --json
+mkdir -p .local
+node tools/stories/summary.js examples/stories/trials.ndjson --svg > .local/trials.svg
+```
+
+To inspect trial 5 in the offline viewer, import the resulting JSON file into either row. On macOS or Linux, extract its per-frame record with the following command.
+
+```sh
+sed -n '10p' examples/stories/trials.ndjson > .local/trial-5.json
+node report.js .local/trial-5.json
+```
+
 ## Reproduce with a real CPU model
 
 The lab uses [Andrej Karpathy’s stories260K checkpoint and 512-piece vocabulary](https://huggingface.co/karpathy/tinyllamas/tree/0bd21da7698eaf29a0d7de3992de8a46ef624add/stories260K), trained on [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories). The [model repository](https://huggingface.co/karpathy/tinyllamas) lists the MIT license. Weights and tokenizer data stay outside Git.
@@ -43,15 +76,16 @@ The [downloader](../../tools/stories/get-model.js) fetches two binary data files
 Once set up, these commands work offline.
 
 ```sh
-node --test test/stories.test.js
+node --test test/stories.test.js test/stories-trials.test.js
 node tools/stories/run.js
+node tools/stories/run.js --repeat 12
 ```
 
-The experiment writes two JSON files and two SVGs to a fresh `.local/stories/run-*` directory. Use `node tools/stories/run.js --check` to verify the output without saving. The ordinary test suite checks the published traces, regenerates the print and skips live decoding when model data is absent.
+Each invocation creates a fresh `.local/stories/run-*` directory. A single trial saves two JSON files and two SVGs. With `--repeat N` set to 2–30, the runner saves all measurements in `trials.ndjson`, per-trial statistics and ranges in `summary.json`, and a chart in `trials.svg`. Add `--check` to verify without saving. The ordinary test suite checks the published traces, regenerates both figures and skips live decoding when model data is absent.
 
 ## What was measured
 
 - **Generation.** The [JavaScript decoder](../../tools/stories/model.js) implements the fixed 260K model in the [legacy llama2.c format](https://github.com/karpathy/llama2.c/blob/master/export.py). It starts at the beginning-of-sequence token, uses greedy decoding and shares key/value projections between pairs of attention heads. The fixed run needs no input text. Each of its 256 steps yielded a nonempty text piece. Other tokenizers can behave differently.
 - **Delivery.** The [runner](../../tools/stories/run.js) loads the checkpoint before starting the clock, then sends one SSE event per generated piece on a loopback HTTP connection. It yields to the Node event loop between writes with no timer or simulated stall. Chromium timestamps each parsed text callback once for both recorders. In this recording, 256 receipts fell into 89 distinct milliseconds.
 - **Verification.** Both DOM strings must match one another and the UTF-8 digest of the [author’s greedy output](https://huggingface.co/karpathy/tinyllamas/blob/0bd21da7698eaf29a0d7de3992de8a46ef624add/stories260K/readme.md), excluding the final newline. Only timings and lengths leave the browser as recording data.
-- **Limits.** One run on macOS arm64, Node 26.10.0 and headless Chromium 153.0.8010.12. Both renderers share a tab and main thread. Their combined work can affect delivery. Millisecond rounding can hide short delays, and a DOM mutation can precede screen paint. The reduction in writes does not establish a CPU speedup. Frame cadence, scheduling and the model all affect the result.
+- **Limits.** The original recording and the separate 12-trial series used macOS arm64, Node 26.10.0 and headless Chromium 153.0.8010.12. Both renderers share a tab and main thread. Their combined work can affect delivery. Millisecond rounding can hide short delays, and a DOM mutation can precede screen paint. The reduction in writes does not establish a CPU speedup. Frame cadence, scheduling and the model all affect the result.

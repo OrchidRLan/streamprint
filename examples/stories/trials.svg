@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="935" viewBox="0 0 1024 935" font-family="monospace" fill="#20211e">
+  <title>Waiting for the next frame</title>
+  <desc>Each row shows the number of code points pending a DOM write over time. The height scale goes from zero to 198. Across 12 runs, the median per-frame p95 wait was 15 ms. Per-delta writes had a median p95 wait of 0 ms.</desc>
+  <rect width="1024" height="935" fill="#f6f5ef"/>
+  <text x="40" y="37" font-size="15" fill="#006559" text-anchor="start">STREAMPRINT  /  03     CPU STUDY</text>
+  <text x="984" y="37" font-size="15" fill="#545550" text-anchor="end">stories260K  →  SSE  →  CHROMIUM</text>
+  <text x="38" y="94" font-family="Arial,sans-serif" font-size="52" font-weight="bold" letter-spacing="-2">Waiting for the next frame</text>
+  <rect x="40" y="120" width="16" height="14" fill="#006559"/>
+  <text x="67" y="133" font-size="15" fill="#006559" text-anchor="start">Code points waiting (0–198)</text>
+  <path d="M416 132l-6 -9h12Z" fill="#234ad8"/><text x="432" y="133" font-size="15" fill="#234ad8" text-anchor="start">Last receipt</text>
+  <circle cx="638" cy="128" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><text x="653" y="133" font-size="15" fill="#b83f13" text-anchor="start">DOM write on animation frame</text>
+  <text x="40" y="178" font-size="15" fill="#545550" text-anchor="start">RUN</text><path d="M98 188V836" stroke="#d7d9cf"/>
+      <text x="98" y="178" font-size="15" fill="#545550" text-anchor="middle">0 ms</text>
+<path d="M240.5 188V836" stroke="#d7d9cf"/>
+      <text x="240.5" y="178" font-size="15" fill="#545550" text-anchor="middle">25 ms</text>
+<path d="M383 188V836" stroke="#d7d9cf"/>
+      <text x="383" y="178" font-size="15" fill="#545550" text-anchor="middle">50 ms</text>
+<path d="M525.5 188V836" stroke="#d7d9cf"/>
+      <text x="525.5" y="178" font-size="15" fill="#545550" text-anchor="middle">75 ms</text>
+<path d="M668 188V836" stroke="#d7d9cf"/>
+      <text x="668" y="178" font-size="15" fill="#545550" text-anchor="middle">100 ms</text>
+  <text x="738" y="178" font-size="15" fill="#006559" text-anchor="middle">PEAK</text><text x="832" y="178" font-size="15" fill="#b83f13" text-anchor="middle">WRITES</text><text x="933" y="178" font-size="15" fill="#545550" text-anchor="middle">P95 (ms)</text>
+  <g transform="translate(0 232)">
+      <title>Trial 1. Final receipt at 93 ms. Peak 116 code points, 6 writes, p95 wait 15 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H109.4V-2H115.1V-4.91H120.8V-7.27H126.5V-9.45H132.2V-10.91H137.9V-12.91H143.6V-13.82H149.3V-15.64H155V-16.55H160.7V-18.18H166.4V-19.82H172.1V-21.09H177.8V0H194.9V-6.36H200.6V-7.27H206.3V-9.09H212V-10H217.7V-10.55H223.4V-11.64H229.1V-12.36H234.8V-14H240.5V-14.73H246.2V-15.82H251.9V-16.36H257.6V-18H263.3V-18.73H269V-20.55H274.7V-0.18H280.4V-1.64H286.1V-2.18H291.8V-3.09H297.5V-4H303.2V-5.27H308.9V-7.09H314.6V-7.64H320.3V-10H326V-11.82H331.7V-12.91H337.4V-14.36H343.1V-15.09H348.8V-16H354.5V-16.91H360.2V-0.36H365.9V-2.18H371.6V-3.45H377.3V-4H383V-4.73H388.7V-5.64H394.4V-6.73H400.1V-8.18H405.8V-9.27H411.5V-10H417.2V-10.91H422.9V-11.45H428.6V-12.91H434.3V-13.64H440V-14.18H445.7V-15.09H451.4V-15.64H457.1V-17.09H462.8V-0.18H468.5V-0.91H474.2V-1.82H479.9V-3.09H485.6V-4.18H491.3V-5.27H497V-6.73H502.7V-8.36H508.4V-9.09H514.1V-9.82H519.8V-10.36H525.5V-11.45H531.2V-12H536.9V-12.91H542.6V-13.64H548.3V-14.18H554V-0.36H559.7V-1.45H565.4V-1.82H571.1V-3.27H576.8V-4.36H582.5V-5.27H588.2V-6H593.9V-6.55H599.6V-7.82H605.3V-8.18H611V-8.91H616.7V-9.82H622.4V-10.91H628.1V-11.09H650.9V0Z" fill="#006559"/>
+      <path d="M628.1 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="177.8" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="274.7" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="360.2" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="462.8" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="554" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="650.9" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M628.1 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">01</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">116</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">6</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">15</text>
+    </g>
+<g transform="translate(0 286)">
+      <title>Trial 2. Final receipt at 93 ms. Peak 125 code points, 6 writes, p95 wait 15 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-2H109.4V-5.27H115.1V-7.45H120.8V-9.64H126.5V-11.45H132.2V-13.09H137.9V-14.36H143.6V-16H149.3V-16.73H155V-18.36H160.7V-20.18H166.4V-21.45H172.1V-22.73H177.8V0H194.9V-5.45H200.6V-6.55H206.3V-7.27H212V-8.18H217.7V-9.27H223.4V-10.73H229.1V-11.64H234.8V-12.55H240.5V-13.27H246.2V-14.91H251.9V-15.64H257.6V-17.45H263.3V-18.91H269V-19.82H274.7V-20.55H280.4V-0.55H286.1V-1.45H291.8V-2.73H297.5V-4.55H303.2V-6H308.9V-8.36H314.6V-9.27H320.3V-10.36H326V-11.82H331.7V-12.55H337.4V-13.45H343.1V-14.36H348.8V-14.73H354.5V-16.55H360.2V0H365.9V-0.91H371.6V-1.27H377.3V-2.18H383V-3.09H388.7V-4.18H394.4V-6H400.1V-6.73H405.8V-7.09H411.5V-8H417.2V-9.27H422.9V-9.82H428.6V-10.73H434.3V-11.09H440V-12H445.7V-12.91H451.4V-14.18H457.1V-14.55H462.8V-15.64H468.5V-0.18H474.2V-0.55H479.9V-2.55H485.6V-2.91H491.3V-4.55H497V-5.82H502.7V-7.27H508.4V-7.82H514.1V-8.55H519.8V-8.91H525.5V-10H531.2V-11.09H536.9V-11.45H542.6V-12.18H548.3V-12.91H554V-14H559.7V-14.73H565.4V-0.55H571.1V-2.55H576.8V-3.09H582.5V-3.82H588.2V-4.36H593.9V-4.91H599.6V-6.18H605.3V-6.55H611V-6.91H616.7V-8.18H622.4V-9.27H628.1V-9.45H656.6V0Z" fill="#006559"/>
+      <path d="M628.1 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="177.8" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="280.4" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="360.2" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="565.4" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="656.6" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M628.1 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">02</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">125</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">6</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">15</text>
+    </g>
+<g transform="translate(0 340)">
+      <title>Trial 3. Final receipt at 62 ms. Peak 182 code points, 4 writes, p95 wait 16 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-2.91H109.4V-6.91H115.1V-9.64H120.8V-12.91H126.5V-14.91H132.2V-16.73H137.9V-19.82H143.6V-21.82H149.3V-24.91H155V-27.82H160.7V-30.55H166.4V-31.82H172.1V-33.09H177.8V0H189.2V-5.27H194.9V-6.91H200.6V-8.91H206.3V-11.09H212V-12H217.7V-13.45H223.4V-15.45H229.1V-18H234.8V-21.09H240.5V-22.36H246.2V-24.36H251.9V-25.45H257.6V-26.55H263.3V-28.73H269V-30.36H274.7V-31.27H280.4V-0.91H286.1V-2.18H291.8V-4.55H297.5V-5.64H303.2V-7.09H308.9V-8.36H314.6V-9.27H320.3V-10.18H326V-11.82H331.7V-12.55H337.4V-14H343.1V-15.82H348.8V-16.73H354.5V-18.91H360.2V-21.09H365.9V-0.55H371.6V-1.64H377.3V-2.73H383V-4H388.7V-4.73H394.4V-5.82H400.1V-7.27H405.8V-8.36H411.5V-10.55H417.2V-11.27H422.9V-12.36H428.6V-13.64H434.3V-14.18H440V-15.64H445.7V-16.73H451.4V-16.91H468.5V0Z" fill="#006559"/>
+      <path d="M451.4 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="177.8" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="280.4" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="365.9" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M451.4 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">03</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">182</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">16</text>
+    </g>
+<g transform="translate(0 394)">
+      <title>Trial 4. Final receipt at 62 ms. Peak 195 code points, 4 writes, p95 wait 15 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-3.09H109.4V-6.91H115.1V-10.36H120.8V-13.09H126.5V-15.64H132.2V-17.45H137.9V-20.18H143.6V-22.18H149.3V-24.91H155V-28H160.7V-30.73H166.4V-32H172.1V-33.09H177.8V-35.45H183.5V0H200.6V-5.64H206.3V-7.27H212V-8.18H217.7V-9.64H223.4V-11.64H229.1V-14.18H234.8V-16.55H240.5V-18.36H246.2V-20.36H251.9V-21.27H257.6V-22.55H263.3V-24.18H269V-0.73H274.7V-1.27H280.4V-2.55H286.1V-4.36H291.8V-6.18H297.5V-7.09H303.2V-8.36H308.9V-10.18H314.6V-10.91H320.3V-12.36H326V-13.45H331.7V-14.55H337.4V-16H343.1V-17.45H348.8V-18.91H354.5V-20.55H360.2V-22.91H365.9V-0.36H371.6V-1.45H377.3V-2.55H383V-3.82H388.7V-4.73H394.4V-5.64H400.1V-7.27H405.8V-8.36H411.5V-10.18H417.2V-11.27H422.9V-12.18H428.6V-13.64H434.3V-14.18H440V-15.64H445.7V-16.73H451.4V-16.91H468.5V0Z" fill="#006559"/>
+      <path d="M451.4 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="183.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="269" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="365.9" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M451.4 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">04</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">195</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">15</text>
+    </g>
+<g transform="translate(0 448)">
+      <title>Trial 5. Final receipt at 61 ms. Peak 198 code points, 4 writes, p95 wait 15 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-3.09H109.4V-6.91H115.1V-10.36H120.8V-13.09H126.5V-14.91H132.2V-17.45H137.9V-20.18H143.6V-22.18H149.3V-24.91H155V-28H160.7V-30.73H166.4V-32H172.1V-33.82H177.8V-36H183.5V0H200.6V-5.64H206.3V-7.27H212V-8.36H217.7V-10.18H223.4V-12.55H229.1V-14.18H234.8V-17.45H240.5V-19.27H246.2V-20.73H251.9V-22.18H257.6V-22.91H263.3V-24.91H269V-0.55H274.7V-1.27H280.4V-2.73H286.1V-4H291.8V-6.36H297.5V-7.45H303.2V-8.91H308.9V-10.18H314.6V-11.09H320.3V-12.18H326V-13.82H331.7V-14.36H337.4V-15.82H343.1V-17.64H348.8V-19.27H354.5V-21.45H360.2V-22.91H365.9V-0.73H371.6V-1.45H377.3V-2.91H383V-4H388.7V-4.73H394.4V-6H400.1V-7.27H405.8V-8.91H411.5V-10.55H417.2V-11.27H422.9V-12.36H428.6V-13.64H434.3V-14.18H440V-15.64H445.7V-16.73H468.5V0Z" fill="#006559"/>
+      <path d="M445.7 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="183.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="269" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="365.9" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M445.7 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">05</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">198</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">15</text>
+    </g>
+<g transform="translate(0 502)">
+      <title>Trial 6. Final receipt at 61 ms. Peak 176 code points, 4 writes, p95 wait 16 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-3.09H109.4V-7.27H115.1V-10.36H120.8V-13.09H126.5V-15.64H132.2V-17.45H137.9V-20.18H143.6V-22.73H149.3V-25.45H155V-28.73H160.7V-30.73H166.4V-32H172.1V0H189.2V-6H194.9V-7.09H200.6V-9.45H206.3V-11.27H212V-12.18H217.7V-14H223.4V-16.55H229.1V-18.55H234.8V-21.64H240.5V-23.45H246.2V-24.55H251.9V-26H257.6V-27.27H263.3V-29.45H269V-30.55H274.7V-31.64H280.4V-1.09H286.1V-3.45H291.8V-4.36H297.5V-5.45H303.2V-6.91H308.9V-8.18H314.6V-9.09H320.3V-10.36H326V-11.82H331.7V-12.73H337.4V-13.82H343.1V-16H348.8V-17.82H354.5V-20.18H360.2V-21.09H365.9V-0.91H371.6V-2.18H377.3V-3.09H383V-4H388.7V-5.27H394.4V-6.36H400.1V-7.64H405.8V-9.64H411.5V-10.73H417.2V-11.82H422.9V-12.36H428.6V-13.82H434.3V-14.73H440V-16.36H445.7V-16.55H468.5V0Z" fill="#006559"/>
+      <path d="M445.7 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="172.1" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="280.4" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="365.9" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M445.7 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">06</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">176</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">16</text>
+    </g>
+<g transform="translate(0 556)">
+      <title>Trial 7. Final receipt at 61 ms. Peak 182 code points, 4 writes, p95 wait 16 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-3.09H109.4V-6.91H115.1V-10.36H120.8V-13.09H126.5V-15.64H132.2V-16.73H137.9V-20.18H143.6V-22.18H149.3V-24.91H155V-28H160.7V-30.73H166.4V-31.82H172.1V-33.09H177.8V0H189.2V-4.55H194.9V-6.18H200.6V-8.73H206.3V-10.36H212V-11.45H217.7V-12.73H223.4V-15.64H229.1V-17.27H234.8V-20.55H240.5V-22.36H246.2V-23.64H251.9V-24.73H257.6V-26H263.3V-28H269V-29.82H274.7V-30.91H280.4V-0.55H286.1V-2.55H291.8V-4.36H297.5V-5.27H303.2V-6.73H308.9V-8H314.6V-8.91H320.3V-10H326V-11.64H331.7V-12.73H337.4V-13.82H343.1V-16H348.8V-17.09H354.5V-19.27H360.2V-20.91H365.9V-0.55H371.6V-1.45H377.3V-2.73H383V-3.82H388.7V-4.91H394.4V-6.36H400.1V-7.27H405.8V-9.64H411.5V-10.36H417.2V-11.45H422.9V-12.18H428.6V-13.64H434.3V-14.36H440V-15.64H445.7V-16.55H468.5V0Z" fill="#006559"/>
+      <path d="M445.7 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="177.8" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="280.4" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="365.9" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M445.7 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">07</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">182</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">16</text>
+    </g>
+<g transform="translate(0 610)">
+      <title>Trial 8. Final receipt at 61 ms. Peak 191 code points, 4 writes, p95 wait 15 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-3.09H109.4V-7.27H115.1V-10.91H120.8V-13.64H126.5V-15.64H132.2V-18.18H137.9V-20.91H143.6V-22.73H149.3V-25.45H155V-28.73H160.7V-31.09H166.4V-32.18H172.1V-34.73H177.8V0H194.9V-4.91H200.6V-7.45H206.3V-9.09H212V-10.36H217.7V-11.82H223.4V-14.36H229.1V-17.27H234.8V-19.45H240.5V-21.27H246.2V-22.73H251.9V-24H257.6V-25.09H263.3V-27.64H269V-28.55H274.7V-29.82H280.4V-0.91H286.1V-3.27H291.8V-4.18H297.5V-5.27H303.2V-6.73H308.9V-8H314.6V-8.91H320.3V-10.18H326V-11.64H331.7V-12.91H337.4V-13.82H343.1V-15.82H348.8V-17.64H354.5V-20H360.2V0H365.9V-0.91H371.6V-2.18H377.3V-3.45H383V-4H388.7V-5.27H394.4V-6.36H400.1V-7.64H405.8V-9.64H411.5V-10.73H417.2V-11.82H422.9V-12.36H428.6V-13.64H434.3V-14.73H440V-15.64H445.7V-16.55H468.5V0Z" fill="#006559"/>
+      <path d="M445.7 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="177.8" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="280.4" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="360.2" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M445.7 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">08</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">191</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">15</text>
+    </g>
+<g transform="translate(0 664)">
+      <title>Trial 9. Final receipt at 62 ms. Peak 195 code points, 4 writes, p95 wait 14 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-3.09H109.4V-6.91H115.1V-9.64H120.8V-13.09H126.5V-14.91H132.2V-16.73H137.9V-19.82H143.6V-22.18H149.3V-24.91H155V-27.82H160.7V-30.55H166.4V-32H172.1V-33.09H177.8V-35.45H183.5V0H200.6V-6H206.3V-7.64H212V-8.55H217.7V-10H223.4V-12H229.1V-14.55H234.8V-17.64H240.5V-18.91H246.2V-20.91H251.9V-22H257.6V-23.09H263.3V-25.09H269V-26.91H274.7V-0.55H280.4V-1.45H286.1V-3.09H291.8V-5.27H297.5V-6.18H303.2V-8H308.9V-9.27H314.6V-10.18H320.3V-11.27H326V-12.73H331.7V-13.45H337.4V-14.91H343.1V-16.18H348.8V-17.64H354.5V-19.82H360.2V-22H365.9V-0.55H371.6V-1.45H377.3V-2.73H383V-4H388.7V-4.73H394.4V-5.82H400.1V-7.27H405.8V-8H411.5V-10.18H417.2V-11.09H422.9V-12.18H428.6V-12.73H434.3V-14.18H440V-15.09H445.7V-16.73H451.4V-16.91H462.8V0Z" fill="#006559"/>
+      <path d="M451.4 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="183.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="274.7" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="365.9" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="462.8" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M451.4 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">09</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">195</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">14</text>
+    </g>
+<g transform="translate(0 718)">
+      <title>Trial 10. Final receipt at 61 ms. Peak 198 code points, 4 writes, p95 wait 14 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-3.09H109.4V-6.91H115.1V-10.36H120.8V-13.09H126.5V-15.64H132.2V-17.45H137.9V-20.18H143.6V-22.18H149.3V-24.91H155V-28H160.7V-31.09H166.4V-32H172.1V-33.82H177.8V-36H183.5V0H200.6V-6H206.3V-7.82H212V-9.09H217.7V-10.55H223.4V-12.91H229.1V-15.09H234.8V-18.18H240.5V-20H246.2V-21.09H251.9V-22.73H257.6V-23.82H263.3V-26H269V-27.09H274.7V-28.55H280.4V-1.09H286.1V-3.45H291.8V-4.36H297.5V-5.45H303.2V-6.91H308.9V-8.18H314.6V-9.09H320.3V-10.36H326V-11.64H331.7V-12.73H337.4V-13.82H343.1V-15.45H348.8V-17.09H354.5V-19.27H360.2V0H365.9V-0.73H371.6V-1.64H377.3V-2.91H383V-4H388.7V-5.09H394.4V-6H400.1V-7.45H405.8V-9.82H411.5V-10.55H417.2V-11.27H422.9V-12.36H428.6V-13.82H434.3V-14.55H440V-15.82H445.7V-16.73H468.5V0Z" fill="#006559"/>
+      <path d="M445.7 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="183.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="280.4" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="360.2" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M445.7 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">10</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">198</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">14</text>
+    </g>
+<g transform="translate(0 772)">
+      <title>Trial 11. Final receipt at 61 ms. Peak 198 code points, 4 writes, p95 wait 15 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-2.91H109.4V-6.91H115.1V-10.36H120.8V-12.91H126.5V-14.91H132.2V-17.45H137.9V-20.18H143.6V-22.18H149.3V-24.91H155V-28H160.7V-30.73H166.4V-32H172.1V-33.82H177.8V-36H183.5V0H200.6V-5.82H206.3V-7.45H212V-8.36H217.7V-10.18H223.4V-12.55H229.1V-14.73H234.8V-17.45H240.5V-19.27H246.2V-20.73H251.9V-22.18H257.6V-22.91H263.3V-25.64H269V0H274.7V-0.91H280.4V-2.18H286.1V-4.18H291.8V-6H297.5V-6.91H303.2V-8.55H308.9V-9.64H314.6V-10.55H320.3V-11.64H326V-13.27H331.7V-14.36H337.4V-15.45H343.1V-17.09H348.8V-19.45H354.5V-20.91H360.2V-22.55H365.9V-0.55H371.6V-1.45H377.3V-2.73H383V-3.82H388.7V-4.55H394.4V-5.82H400.1V-7.27H405.8V-8.73H411.5V-10.36H417.2V-11.09H422.9V-12.18H428.6V-13.45H434.3V-14.36H440V-15.45H445.7V-16.55H468.5V0Z" fill="#006559"/>
+      <path d="M445.7 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="183.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="269" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="365.9" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M445.7 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">11</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">198</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">15</text>
+    </g>
+<g transform="translate(0 826)">
+      <title>Trial 12. Final receipt at 62 ms. Peak 198 code points, 4 writes, p95 wait 15 ms.</title>
+      <path d="M98 0H668" stroke="#bdbfb5"/>
+      <path d="M98 0H103.7V-3.09H109.4V-7.27H115.1V-10.36H120.8V-13.09H126.5V-15.64H132.2V-17.45H137.9V-20.18H143.6V-22.73H149.3V-25.45H155V-28H160.7V-31.09H166.4V-32H172.1V-33.82H177.8V-36H183.5V0H194.9V-4H200.6V-6.55H206.3V-8.18H212V-9.09H217.7V-10.91H223.4V-13.27H229.1V-14.91H234.8V-18.18H240.5V-20H246.2V-21.45H251.9V-22.91H257.6V-23.64H263.3V-25.64H269V-27.45H274.7V-28.55H280.4V-0.91H286.1V-2.91H291.8V-4.55H297.5V-5.64H303.2V-7.09H308.9V-8.36H314.6V-9.27H320.3V-10.36H326V-11.82H331.7V-13.09H337.4V-14H343.1V-15.82H348.8V-17.45H354.5V-18.91H360.2V-21.09H365.9V-0.36H371.6V-1.45H377.3V-2.91H383V-3.82H388.7V-4.73H394.4V-6H400.1V-7.27H405.8V-8.91H411.5V-10.36H417.2V-11.27H422.9V-12.18H428.6V-13.45H434.3V-14.18H440V-15.45H445.7V-16.55H451.4V-16.73H468.5V0Z" fill="#006559"/>
+      <path d="M451.4 -36V0" stroke="#234ad8" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <circle cx="183.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="280.4" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="365.9" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/><circle cx="468.5" cy="0" r="4.5" fill="#b83f13" stroke="#f6f5ef"/>
+      <path d="M451.4 -36l-6 -9h12Z" fill="#234ad8"/>
+      <text x="40" y="-11" font-size="15" fill="#545550" text-anchor="start">12</text>
+      <text x="738" y="-10" font-size="20" fill="#006559" text-anchor="middle">198</text>
+      <text x="832" y="-10" font-size="20" fill="#b83f13" text-anchor="middle">4</text>
+      <text x="933" y="-10" font-size="20" fill="#20211e" text-anchor="middle">15</text>
+    </g>
+  <path d="M40 848H984" stroke="#20211e"/>
+  <text x="40" y="882" font-size="15" fill="#545550" text-anchor="start">Each run delivered the same 256 pieces. The queue resets when the browser appends a batch.</text>
+  <text x="40" y="909" font-size="15" fill="#545550" text-anchor="start">P95 measures the wait from app receipt to DOM write across 565 code points in each run.</text>
+</svg>
