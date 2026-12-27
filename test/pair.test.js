@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 
 const load = name => readFileSync(new URL('../'+name+'.js', import.meta.url), 'utf8')
-const {createStreamprint, analyzePair} = runInNewContext(
-  load('recorder') + '\n' + load('metrics') + '\n;({createStreamprint, analyzePair})')
+const {createStreamprint, analyzePair, plotSteps} = runInNewContext(
+  load('recorder') + '\n' + load('metrics') + '\n;({createStreamprint, analyzePair, plotSteps})')
 const pair = (received, committed) => ({version:1,kind:'receipt-commit',received,committed})
 
 test('recording counts Unicode code points and stores only times and lengths', () => {
@@ -81,12 +81,14 @@ test('aggregate delay and pending counts match a per-code-point oracle across ra
     const delays = receive.map((t,i) => commit[i]-t).sort((a,b)=>a-b)
     assert.equal(stats.p95,delays[37])
     assert.equal(stats.max,delays.at(-1))
-    let peak = 0
+    let peak = 0, nonemptyMs = 0
     for (let t=0; t<=shown; t++) {
       const backlog = receive.filter((r,i) => r<=t && commit[i]>t).length
       assert.equal(stats.backlogAt(t),backlog)
+      if (backlog) nonemptyMs++
       peak = Math.max(peak,backlog)
     }
+    assert.equal(stats.nonemptyMs,nonemptyMs)
     assert.equal(stats.peak,peak)
     assert.equal(stats.backlogAt(stats.at),peak)
   }
@@ -104,4 +106,37 @@ test('documented example stays reproducible across receipt and commit boundaries
   const stats = analyzePair(pair)
   assert.deepEqual([stats.peak,stats.at,stats.p95,stats.max],[5,160,120,120])
   assert.deepEqual([159,160,200,240,280].map(stats.backlogAt),[2,5,1,2,0])
+})
+
+test('queue combines simultaneous updates, omits unchanged states and sums disjoint waits', () => {
+  const stats = analyzePair(pair([[0,2],[0,1],[10,1],[40,5],[80,3]], [[0,1],[10,1],[20,2],[40,5],[100,3]]))
+  assert.deepEqual(Array.from(stats.steps, p=>[...p]), [[0,2],[20,0],[80,3],[100,0]])
+  assert.equal(stats.nonemptyMs,40)
+  assert.equal(stats.backlogAt(-1),0)
+  assert.equal(stats.backlogAt(200),0)
+  const instant = analyzePair(pair([[10,1]], [[10,1]]))
+  assert.equal(instant.steps.length,0)
+  assert.equal(instant.backlogAt(10),0)
+  assert.equal(instant.nonemptyMs,0)
+})
+
+test('dense queue plots retain ordered peaks, troughs and last values of each pixel', () => {
+  const steps = [[1,2],[2,1],[3,4],[4,8],[5,0],[6,60],[7,3],[8,1],[9,5],[10,0]]
+  assert.deepEqual([...plotSteps(steps,2,10)], [[1,2],[2,1],[4,8],[5,0],[6,60],[9,5],[10,0]])
+  assert.equal(plotSteps(steps,10,10), steps)
+  const burst = Array.from({length:100000}, (_,i)=>[i, (i*31)%81])
+  const small = plotSteps(burst,300,99999)
+  assert(small.length <= 4*301)
+  assert(small.every(([t],i)=> i===0 || t>small[i-1][0]))
+  assert.equal(small.at(-1),burst.at(-1))
+})
+
+test('the shared UI batching trace reproduces the published print', () => {
+  const data = JSON.parse(readFileSync(new URL('../examples/ui-batching.json',import.meta.url)))
+  const print = readFileSync(new URL('../examples/ui-batching.svg',import.meta.url),'utf8')
+  const stats = analyzePair(data)
+  assert.deepEqual(Array.from(stats.traces,t=>t.events.length), [83,7])
+  assert.equal(stats.traces[0].end,stats.traces[1].end)
+  assert(print.includes(`p95 ${stats.p95} ms · max ${stats.max} ms · peak backlog ${stats.peak} code points`))
+  assert(print.includes(`Peak ${stats.peak} at ${stats.at} ms · Nonempty for ${stats.nonemptyMs.toLocaleString('en-US')} ms`))
 })

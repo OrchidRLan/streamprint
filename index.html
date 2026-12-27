@@ -23,6 +23,21 @@
 button:disabled{opacity:.5;cursor:wait}
 @media(max-width:700px){.tools{gap:5px;justify-content:start}.tools button{padding:9px 10px}#paired:not([hidden]){gap:8px}#queue{width:100%}}
 @media(max-width:360px){.tools button{font-size:11px;padding-inline:8px}.tools{justify-content:space-between}h1{font-size:39px}}
+#backlog{height:108px}
+#paired{color:#075f55;column-gap:13px}
+#paired strong{font:bold 19px Arial,sans-serif;letter-spacing:-.04em}
+#paired:not([hidden]){row-gap:6px}
+#queueStats{font-size:12px;line-height:1.45}
+#paired:not([hidden]) + #rows svg{height:127px}
+svg{cursor:crosshair}
+#time{min-height:28px}
+@media(max-width:700px){
+  #paired strong{font-size:17px}
+  #queue{width:auto;font-size:11px}
+  #queueStats{font-size:11px}
+  #backlog{height:95px}
+  #paired:not([hidden]) + #rows svg{height:110px}
+}
 </style>
 <main>
 <header><b>▥ Streamprint</b><span>01 / STREAM TIMING LAB</span></header>
@@ -36,9 +51,12 @@ button:disabled{opacity:.5;cursor:wait}
   <div><b>COMMITTED TO THE DOM · BATCHES OF 12</b><span id="written"></span></div>
 </div>
 <div id="paired" hidden>
+  <strong>DOM backlog</strong>
   <span id="queue"></span>
   <button id="peak">Jump to peak</button>
   <button id="json">↓ Save pair</button>
+  <svg id="backlog" role="img"></svg>
+  <span id="queueStats"></span>
 </div>
 <div id="rows"></div>
 <footer><span>Strokes show chunk size · Dense columns show the largest chunk<br>Shading marks the longest pause between arrivals</span><span>Local only / No uploads</span></footer>

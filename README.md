@@ -20,6 +20,14 @@ The included recordings come from two local HTTP fixtures, one sending SSE and o
 
 Choose **Run UI demo**. Your browser generates one code point about every 30 ms and writes to the second row in batches of 12. The inputs are synthetic. The app measures the actual timing in this tab. **Jump to peak** takes you to the largest backlog. **Save pair** downloads both tracks as one JSON file. Either Import button accepts it.
 
+In [this recording](examples/ui-batching.json) the app received 83 updates but wrote to the DOM only seven times. Look at the green staircase. It rises as the app receives text and drops each time a batch reaches the DOM. One code point waited 357 ms even though the last arrival and last commit both happened at 2,660 ms.
+
+![83 app arrivals grouped into seven DOM updates, with a staircase showing up to 12 code points waiting](examples/ui-batching.svg)
+
+Click or tap any chart to inspect a moment, or use the arrow keys on the timeline for millisecond steps. “Nonempty” adds up the intervals when at least one code point was waiting. Simultaneous receipts and commits are counted together. The chart shows the first peak. On dense traces it retains each pixel column’s first, lowest, highest and last values. The SVG includes every change.
+
+### Instrument an app
+
 To trace your own append-only UI, load [recorder.js](recorder.js) as a classic script before your app. Start one recorder before each request. Call `receive` as each visible text delta reaches your application. Call `commit` immediately after the corresponding text has been appended to the DOM. Example with your existing stream of strings and an output element:
 
 ```js
@@ -126,7 +134,7 @@ The tests disable networking, exercise three viewport widths, run the UI demo, v
 
 ### Stress-test replay
 
-Run the optional [browser benchmark](tools/replay-bench.cjs) with `node tools/replay-bench.cjs`. It imports two synthetic 50,000-event traces, warms up for five frames, then scrubs for 60 frames. It reports the input handler time and the interval between animation frame callbacks. Compare the same browser, machine and display settings across revisions. Handler time alone misses SVG rasterization costs.
+Run the optional [browser benchmark](tools/replay-bench.cjs) with `node tools/replay-bench.cjs`. It imports two synthetic 50,000-event traces, warms up for five frames, then scrubs for 60 frames. It reports the input handler time and the interval between animation frame callbacks. Compare the same browser, machine and display settings across revisions. Handler time alone misses SVG rasterization costs. Add `--paired` to benchmark the synchronized backlog chart with a simulated 101 ms commit delay.
 
 ## Motivation
 

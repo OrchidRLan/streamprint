@@ -12,8 +12,15 @@ async function run(){
     page.on('pageerror',error=>errors.push(error.message))
     await page.goto(pathToFileURL(resolve(__dirname,'../index.html')).href)
     const events=Array.from({length:50000},(_,i)=>[i*2,1+(i%13)])
-    const fixture={name:'benchmark.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,events}))}
-    for(const i of [0,1]){
+    const paired=process.argv.includes('--paired')
+    const trace=paired
+      ? {version:1,kind:'receipt-commit',received:events,committed:events.map(([time,n])=>[time+101,n])}
+      : {version:1,events}
+    const fixture={name:'benchmark.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(trace))}
+    if(paired){
+      await page.locator('input[type=file]').first().setInputFiles(fixture)
+      await page.waitForSelector('#backlog')
+    } else for(const i of [0,1]){
       await page.locator('input[type=file]').nth(i).setInputFiles(fixture)
       await page.locator('section').nth(i).getByText(/50000 chunks|50,000 chunks/).first().waitFor()
     }
@@ -42,7 +49,7 @@ async function run(){
       return {samples:work.length,handlerMs:stats(work),frameIntervalMs:stats(intervals)}
     })
     assert.deepEqual(errors,[])
-    console.log({chromium:browser.version(),eventsPerRow:events.length,...metrics})
+    console.log({chromium:browser.version(),paired,eventsPerRow:events.length,...metrics})
   } finally {
     await browser.close()
   }

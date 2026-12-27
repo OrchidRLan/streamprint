@@ -71,21 +71,46 @@ function analyzePair(pair) {
   let rank = Math.ceil(a.total * 95 / 100)
   const p95 = delays.find(delay => (rank -= distribution.get(delay)) <= 0)
 
-  // Backlog is measured after all events in a millisecond, so same-ms
-  // commits never inflate it. Prefix sums also keep scrubbing logarithmic.
-  const prefix = traces.map(({events}) => {
-    const counts = [0]
-    for (const [,size] of events) counts.push(counts.at(-1) + size)
-    return counts
-  })
-  const backlogAt = t => prefix[0][arrivalsAt(a.events,t)] - prefix[1][arrivalsAt(b.events,t)]
-  let peak = 0, at = 0, commits = 0
-  for (let k = 0; k < a.events.length; k++) {
-    const time = a.events[k][0]
-    if (a.events[k+1]?.[0] === time) continue
-    while (commits < b.events.length && b.events[commits][0] <= time) commits++
-    const pending = prefix[0][k+1] - prefix[1][commits]
+  // A single step per millisecond prevents same-ms commits creating a
+  // phantom peak. An empty series means nothing ever waited a whole ms.
+  const steps = []
+  let pending = 0, peak = 0, at = 0, nonemptyMs = 0, last = 0
+  i = 0
+  j = 0
+  while (i < a.events.length || j < b.events.length) {
+    const time = Math.min(a.events[i]?.[0] ?? Infinity, b.events[j]?.[0] ?? Infinity)
+    if (pending) nonemptyMs += time - last
+    last = time
+    const before = pending
+    while (a.events[i]?.[0] === time) pending += a.events[i++][1]
+    while (b.events[j]?.[0] === time) pending -= b.events[j++][1]
+    if (pending !== before) steps.push([time,pending])
     if (pending > peak) { peak = pending; at = time }
   }
-  return {traces, p95, max:delays.at(-1), peak, at, backlogAt}
+  const backlogAt = t => steps[arrivalsAt(steps,t)-1]?.[1] ?? 0
+  return {traces, p95, max:delays.at(-1), peak, at, nonemptyMs, steps, backlogAt}
+}
+
+// Dense step plots need the extrema AND the final state of each pixel
+// column. Keeping only the maximum can hide a flush or invent a long wait.
+function plotSteps(steps, pixels, duration) {
+  if (steps.length <= pixels) return steps
+  const reduced = []
+  const column = index => Math.floor(steps[index][0] * pixels / duration)
+  for (let start = 0; start < steps.length;) {
+    let min = start, max = start, end = start
+    const x = column(start)
+    while (end + 1 < steps.length && column(end + 1) === x) {
+      end++
+      if (steps[end][1] < steps[min][1]) min = end
+      if (steps[end][1] > steps[max][1]) max = end
+    }
+    reduced.push(steps[start])
+    for (const k of [Math.min(min,max), Math.max(min,max)]) {
+      if (k !== start && k !== end) reduced.push(steps[k])
+    }
+    if (end !== start) reduced.push(steps[end])
+    start = end + 1
+  }
+  return reduced
 }

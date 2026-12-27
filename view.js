@@ -5,19 +5,17 @@ const ms = value => value === null ? 'n/a' : number.format(value) + ' ms'
 let traces, names, duration, frame, width
 let paired = null, revision = 0
 const demoHelp = 'The HTTP demo uses the same synthetic text twice. B holds 42 chunks before releasing them. Run the UI demo to measure batching in your browser.'
-const pairHelp = 'A tracks text received by the app. B tracks text appended to the DOM. Each code point contributes one delay. DOM updates can precede screen paint.'
+const pairHelp = 'The green line rises when text reaches the app (A) and falls when the app appends it to the DOM (B). Tap any chart to inspect that moment. DOM updates can precede screen paint.'
 const importHelp = 'Import a single trace into either row, or a receipt-commit JSON file into either row to replace both.'
 
 function xAt(time, w) {
   return 10 + (w - 20) * time / duration
 }
 
-// Only regenerate geometry on import or resize. Export keeps every vector.
-function chart(t, i, w, h, interactive = false) {
+function axis(w, h) {
   const x = time => xAt(time, w)
-  const center = h / 2 - 4
-  const color = colors[i]
-  const ticks = Math.min(duration, w < 500 && duration >= 1000000 ? 2 : 4)
+  const labelWidth = String(duration).length * 7 + 8
+  const ticks = Math.min(duration, (w - 20) / 4 < labelWidth * 1.5 ? 2 : 4)
   let out = ''
   for (let j = 0; j <= ticks; j++) {
     const mark = Math.round(duration * j / ticks)
@@ -25,6 +23,15 @@ function chart(t, i, w, h, interactive = false) {
     out += `<path stroke="#d4d4ca" d="M${x(mark)} 6v${h-28}"/>
       <text font-family="monospace" font-size="11" fill="#56574e" x="${x(mark)}" y="${h-4}" text-anchor="${anchor}">${mark}</text>`
   }
+  return out
+}
+
+// Only regenerate geometry on import or resize. Export keeps every vector.
+function chart(t, i, w, h, interactive = false) {
+  const x = time => xAt(time, w)
+  const center = h / 2 - 4
+  const color = colors[i]
+  let out = axis(w, h)
   if (t.gap) {
     out += `<rect x="${x(t.from)}" y="5" width="${x(t.from+t.gap)-x(t.from)}" height="${h-27}" fill="${color}" opacity=".11"/>`
   }
@@ -49,12 +56,47 @@ function chart(t, i, w, h, interactive = false) {
   return out + `<path d="M10 ${center}H${w-10}" stroke="#20211e" stroke-width=".8"/>`
 }
 
+const queueInk = '#075f55'
+let queueHeight
+function queueY(n, h) {
+  return h - 26 - (h - 36) * n / (paired.peak || 1)
+}
+
+function queueChart(w, h, interactive = false) {
+  const points = interactive ? plotSteps(paired.steps, w - 20, duration) : paired.steps
+  const floor = queueY(0, h)
+  let path = `M10 ${floor}`
+  for (const [time, n] of points) {
+    path += `H${xAt(time,w).toFixed(2)}V${queueY(n,h).toFixed(2)}`
+  }
+  path += `H${w-10}`
+  let out = axis(w,h) + `<path d="${path}" fill="${queueInk}" fill-opacity=".12" stroke="${queueInk}" stroke-width="1.8"/>`
+  if (paired.peak) {
+    out += `<circle cx="${xAt(paired.at,w)}" cy="10" r="4.5" fill="${queueInk}" stroke="#f6f5ef" stroke-width="1.5"/>`
+  }
+  if (interactive) {
+    out += `<g id="queueCursor">
+      <path d="M0 0V${h-21}" stroke="#20211e"/>
+      <circle id="queuePoint" r="3.5" fill="#f6f5ef" stroke="${queueInk}" stroke-width="2"/>
+    </g>`
+  }
+  return out
+}
+
 function show(position) {
   $('time').value = position
   $('clock').textContent = ms(position)
-  if (paired) $('queue').textContent =
-    number.format(paired.backlogAt(position))+' code points waiting · Peak '+number.format(paired.peak)+' at '+ms(paired.at)
   const x = xAt(position, width)
+  let description = ms(position)
+  if (paired) {
+    const waiting = paired.backlogAt(position)
+    const quantity = number.format(waiting) + (waiting === 1 ? ' code point waiting' : ' code points waiting')
+    $('queue').textContent = quantity
+    $('queueCursor').setAttribute('transform', 'translate('+x+' 0)')
+    $('queuePoint').setAttribute('cy', queueY(waiting,queueHeight))
+    description += ', '+quantity
+  }
+  $('time').setAttribute('aria-valuetext', description)
   traces.forEach((t, i) => {
     const count = arrivalsAt(t.events, position)
     $('clip'+i).setAttribute('width', count === t.events.length ? width : x)
@@ -67,6 +109,10 @@ function draw() {
   if ($('rows').hidden) return
   width = $('rows').clientWidth
   const height = $('plot0').clientHeight
+  if (paired) {
+    queueHeight = $('backlog').clientHeight
+    $('backlog').innerHTML = queueChart(width,queueHeight,true)
+  }
   traces.forEach((t, i) => {
     $('plot'+i).innerHTML = chart(t, i, width, height, true)
   })
@@ -93,20 +139,37 @@ function loadPair(data, demo = false) {
   render()
 }
 
+function report() {
+  const [a,b] = traces
+  return paired
+    ? `At least 95% of code points reached the DOM within ${ms(paired.p95)} of receipt. Longest wait: ${ms(paired.max)}.`
+    : a.gap === null || b.gap === null
+      ? 'At least two chunks per trace are needed to compare pauses.'
+      : `Last chunks arrived ${ms(Math.abs(a.end-b.end))} apart. Longest pause: ${ms(a.gap)} in A, ${ms(b.gap)} in B.`
+}
+
+function queueReport() {
+  return paired.peak
+    ? `Peak ${number.format(paired.peak)} at ${ms(paired.at)} · Nonempty for ${ms(paired.nonemptyMs)}`
+    : 'Every code point was committed in the same millisecond it arrived.'
+}
+
 function render() {
   stop()
   duration = Math.max(1, ...traces.map(t => t.end))
   $('time').max = duration
   $('time').value = duration
-  const [a, b] = traces
   $('paired').hidden = !paired
   $('peak').hidden = !paired?.peak
+  if (paired) {
+    const stats = queueReport()
+    $('queueStats').textContent = stats
+    $('backlog').setAttribute('aria-label', 'Code points waiting for DOM commit. '+stats)
+  } else {
+    $('backlog').replaceChildren()
+  }
   $('error').textContent = ''
-  $('summary').textContent = paired
-    ? `At least 95% of code points reached the DOM within ${ms(paired.p95)} of receipt. Longest wait: ${ms(paired.max)}.`
-    : a.gap === null || b.gap === null
-      ? 'At least two chunks per trace are needed to compare pauses.'
-      : `Last chunks arrived ${ms(Math.abs(a.end-b.end))} apart. Longest pause: ${ms(a.gap)} in A, ${ms(b.gap)} in B.`
+  $('summary').textContent = report()
   $('rows').replaceChildren()
   traces.forEach((t, i) => {
     const id = 'AB'[i]
@@ -175,6 +238,16 @@ $('play').onclick = () => {
   tick()
 }
 $('time').oninput = () => seek(+$('time').value)
+function inspect(event) {
+  const svg = event.target.closest('svg')
+  if (!svg) return
+  const x = event.clientX - svg.getBoundingClientRect().left
+  const fraction = Math.max(0, Math.min(1, (x - 10) / (width - 20)))
+  seek(Math.round(fraction * duration))
+}
+$('rows').onclick = inspect
+$('backlog').onclick = inspect
+
 function download(name, content, type) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([content], {type}))
@@ -195,11 +268,19 @@ $('save').onclick = () => {
     <text fill="${colors[i]}" font-size="18">${'AB'[i]} / ${names[i]} · First ${ms(t.first)} · Last ${ms(t.end)} · Max gap ${ms(t.gap)}</text>
     <g transform="translate(0 18)">${chart(t,i,1040,180)}</g>
   </g>`)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="630" font-family="monospace">
+  const queuePanel = paired ? `<g transform="translate(40 625)">
+    <text fill="${queueInk}" font-size="18">DOM backlog · Code points waiting · Nonempty for ${ms(paired.nonemptyMs)}</text>
+    <g transform="translate(0 15)">${queueChart(1040,130)}</g>
+  </g>` : ''
+  const height = paired ? 805 : 630
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="${height}" viewBox="0 0 1120 ${height}" font-family="monospace">
+    <title>Streamprint / ${paired ? 'Receipt to DOM and backlog' : 'Visible chunk arrivals'}</title>
+    <desc>${report()}${paired ? ' '+queueReport() : ''}</desc>
     <rect width="100%" height="100%" fill="#f6f5ef"/>
     <text x="40" y="62" font-size="34">Streamprint / Visible chunk arrivals (ms)</text>
     ${paired ? `<text x="40" y="94" font-size="16">Receipt to DOM · p95 ${ms(paired.p95)} · max ${ms(paired.max)} · peak backlog ${number.format(paired.peak)} code points</text>` : ''}
     ${panels.join('')}
+    ${queuePanel}
   </svg>`
   download('streamprint.svg', svg, 'image/svg+xml')
 }
