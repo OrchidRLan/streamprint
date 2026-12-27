@@ -150,7 +150,8 @@ async function checkClocks(page,touch) {
     assert((await page.locator('#clockFlow').innerHTML()).length<30000)
     await fits()
   }
-  await page.evaluate(()=>{
+  const delayRead = () => page.evaluate(()=>{
+    delete window.resumeClockRead
     const read = File.prototype.arrayBuffer
     File.prototype.arrayBuffer = async function() {
       File.prototype.arrayBuffer = read
@@ -159,6 +160,20 @@ async function checkClocks(page,touch) {
       return data
     }
   })
+  await delayRead()
+  await load(sample)
+  await page.waitForFunction(()=>!!window.resumeClockRead)
+  // Reopen before the queued close event. A previous session's delayed
+  // file must not replace the current recording, even for one frame.
+  const prior = await slider.inputValue()
+  await page.evaluate(async ()=>{
+    document.getElementById('clocks').close()
+    document.getElementById('compare').click()
+    window.resumeClockRead()
+    await new Promise(requestAnimationFrame)
+  })
+  assert.equal(await slider.inputValue(),prior)
+  await delayRead()
   await load(sample)
   await page.waitForFunction(()=>!!window.resumeClockRead)
   await activate(page.locator('#clockDemos'))

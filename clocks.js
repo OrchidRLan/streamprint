@@ -160,6 +160,10 @@ function setupClocks() {
   }
   $('compare').onclick = () => {
     if (frame) seek(+$('time').value)
+    // A dialog's close event can arrive after a quick reopen. Invalidate
+    // unfinished reads synchronously at the start of each open session.
+    revision++
+    $('clockError').textContent = ''
     dialog.showModal()
     if (!active) choose()
     else draw()
@@ -189,8 +193,6 @@ function setupClocks() {
       dialog.close()
   }
   dialog.onclose = () => {
-    revision++
-    $('clockError').textContent = ''
     if (!dialog.open) $('compare').focus({preventScroll:true})
   }
   new ResizeObserver(draw).observe(plot)
