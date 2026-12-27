@@ -72,6 +72,57 @@ svg[hidden]{display:none}
   #recording{appearance:auto;background:none}
   #paired .switch button[aria-pressed=true]{font-weight:bold;text-decoration:underline 2px;text-underline-offset:4px}
 }
+.pair-actions{display:flex;flex-wrap:wrap;gap:8px}
+#poster{color:#f6f5ef;background:#101827;border-color:#101827}
+#poster:hover{color:#deff63}
+@media(max-width:375px){
+  #paired .pair-actions button{font-size:11px;padding-inline:8px}
+}
+html:has(#posterDialog[open]){overflow:hidden}
+#posterDialog{
+  background:#f6f5ef;color:#20211e;border:0;padding:0;max-width:94vw;overscroll-behavior:contain;
+  max-height:94vh;max-height:94dvh;width:min(938px,calc(278px + 72vh));width:min(938px,calc(278px + 72dvh))
+}
+#posterDialog[open]{display:grid;grid-template-columns:minmax(0,1fr) 278px}
+#posterDialog::backdrop{background:rgba(7,13,24,.76)}
+#posterPreview{align-self:center;min-width:0}
+#posterPreview svg{height:auto;cursor:auto}
+.poster-panel{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:center;
+  position:relative;padding:26px;gap:20px 8px;border-left:1px solid #d6d6cd
+}
+#posterTitle{font-size:30px;letter-spacing:-.055em;margin:0 0 5px}
+.poster-meta,#posterGuide,#palette,#posterSave{grid-column:1/-1}
+.poster-meta span{font:12px ui-monospace,monospace;letter-spacing:.03em}
+#posterClose{position:absolute;right:17px;top:17px;width:44px;height:44px;font-size:23px;line-height:1;padding:0}
+#posterGuide{margin:0;font-size:15px}
+#posterSave{background:#101827;border-color:#101827;color:white;min-height:44px}
+#posterSave:hover{color:#deff63}
+#palette{display:flex;padding:3px;gap:3px;border:1px solid #9b9e96;border-radius:28px}
+#palette label{flex:1;position:relative}
+#palette input{position:absolute;width:1px;height:1px;opacity:0}
+#palette span{display:grid;place-items:center;cursor:pointer;min-height:44px;border-radius:30px;font:12px ui-monospace,monospace}
+#palette :checked + span{background:#075f55;color:white}
+#palette :focus-visible + span{outline:3px solid #234ad8;outline-offset:1px}
+@media(forced-colors:active){#palette :checked + span{text-decoration:underline 2px}}
+@media(max-height:500px){
+  .poster-panel{gap:8px;padding:10px 15px}
+  #posterTitle{font-size:23px}
+  #posterClose{position:static;grid-area:1/2;justify-self:end}
+  .poster-meta{grid-area:1/1}
+  #posterGuide{font-size:13px;line-height:1.35}
+}
+@media(max-width:480px),(max-width:660px) and (orientation:portrait){
+  #posterDialog[open]{grid-template-columns:1fr;width:min(94vw,max(260px,calc(75vh - 158px)));width:min(94vw,max(260px,calc(75dvh - 158px)))}
+  .poster-panel{gap:8px;padding:12px;border-left:0;border-top:1px solid #d6d6cd}
+  #posterTitle{font-size:22px;margin-bottom:2px}
+  .poster-meta{grid-area:1/1}
+  .poster-meta span{font-size:11px}
+  #posterClose{position:static;grid-area:1/2;justify-self:end}
+  #posterGuide{font-size:13px;line-height:1.35}
+  #palette{grid-column:1}
+  #posterSave{grid-column:2;padding-inline:9px}
+}
 </style>
 <main>
 <header><b>▥ Streamprint</b><span>01 / STREAM TIMING LAB</span></header>
@@ -102,8 +153,11 @@ svg[hidden]{display:none}
     <button id="backlogTab" aria-pressed="false" aria-controls="backlog">Backlog</button>
   </div>
   <span id="queueReadout"><span id="queue"></span><span id="oldest"></span></span>
-  <button id="peak">Jump to peak</button>
-  <button id="json">↓ Save pair</button>
+  <div class="pair-actions">
+    <button id="peak">Jump to peak</button>
+    <button id="poster" aria-haspopup="dialog" aria-controls="posterDialog">Poster</button>
+    <button id="json">↓ Save pair</button>
+  </div>
   <svg id="flow" role="img"></svg>
   <svg id="backlog" role="img"></svg>
   <span id="queueStats"></span>
@@ -112,5 +166,21 @@ svg[hidden]{display:none}
 <footer><span>Strokes show chunk size · Dense columns show the largest chunk<br>Shading marks the longest pause between arrivals</span><span>Local only / No uploads</span></footer>
 <p id="help"></p>
 </main>
-<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="shared/metrics.js"></script><script src="recorder.js"></script><script src="view.js"></script>
+<dialog id="posterDialog" aria-labelledby="posterTitle" aria-describedby="posterGuide">
+  <div id="posterPreview"></div>
+  <div class="poster-panel">
+    <button id="posterClose" aria-label="Close poster" autofocus>×</button>
+    <div class="poster-meta">
+      <h2 id="posterTitle">Timing poster</h2>
+      <span>1080 × 1350 · SVG</span>
+    </div>
+    <p id="posterGuide">Read clockwise. Follow each arrival inward to its DOM write. Bars on the rim show the queue depth.</p>
+    <div id="palette" role="radiogroup" aria-label="Poster palette">
+      <label><input type="radio" name="palette" value="night" checked><span>Night</span></label>
+      <label><input type="radio" name="palette" value="paper" id="paper"><span>Paper</span></label>
+    </div>
+    <button id="posterSave" aria-label="Save SVG poster">↓ Save SVG</button>
+  </div>
+</dialog>
+<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/print.js"></script><script src="recorder.js"></script><script src="view.js"></script>
 </html>

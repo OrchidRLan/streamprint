@@ -20,13 +20,17 @@ Streamprint 把同一段文字的两个时间点连起来。蓝点表示应用�
 
 ## 生成时间盘海报
 
+打开离线版，从 **HTTP pair** 菜单选 **UI hold**，点击 **Poster**。选择深色的 **Night** 或浅色的 **Paper**，再点预览里的 **Save SVG** 下载整段录制的海报。按 Esc 可以回到刚才的时间点。主工具栏里的 **Save SVG** 仍然导出诊断图表。
+
+海报需要同一段文字的接收和写入时间。默认的 **HTTP pair** 展示两个独立请求，因此看不到 **Poster** 按钮。内置的三个浏览器录制、**Run UI demo** 和自己导入的配对记录都能生成海报。
+
 <p align="center">
   <a href="examples/prints/server.svg"><img width="32%" src="examples/prints/server.svg" alt="服务端暂缓发送，内外圈同时出现大段空白。"/></a>
   <a href="examples/prints/ui.svg"><img width="32%" src="examples/prints/ui.svg" alt="应用暂缓更新，外圈文字仍在到达，曲线汇向内圈的同一个点。"/></a>
   <a href="examples/prints/batches.svg"><img width="32%" src="examples/prints/batches.svg" alt="定期批量更新，83 次接收在内圈汇成七次写入。"/></a>
 </p>
 
-从顶部缺口的右侧开始，沿顺时针方向读。外圈的黄绿点表示应用收到文字，内圈的橙点表示写入页面。左图里，服务端暂缓发送，两圈同时留白。中图里，文字仍在到达，许多条线弯向同一次写入。右图里，应用分七批写入，留下七组扇形。
+从顶部缺口的右侧开始，沿顺时针方向读。外圈的点表示应用收到文字，内圈的橙点表示写入页面。左图里，服务端暂缓发送，两圈同时留白。中图里，文字仍在到达，许多条线弯向同一次写入。右图里，应用分七批写入，留下七组扇形。
 
 最外侧的青色短线把整段时间等分为 288 份，每一份显示该时段内的最大积压量。各图按自身峰值缩放。中心数字是应用内等待时间的 p95。图上最多选取 128 个码点连线，保留等待最久的一个。统计值使用完整记录。
 
@@ -36,6 +40,7 @@ Streamprint 把同一段文字的两个时间点连起来。蓝点表示应用�
 mkdir -p .local
 node print.js examples/loopback/ui.json > .local/ui.svg
 node print.js examples/ui-batching.json > .local/batches.svg
+node print.js examples/loopback/ui.json --paper > .local/ui-paper.svg
 ```
 
 ## 在终端核对

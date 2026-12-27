@@ -245,6 +245,8 @@ function queueReport() {
 }
 
 function render() {
+  // A pending file read can finish while the previous print is open.
+  if ($('posterDialog').open) $('posterDialog').close()
   stop()
   duration = Math.max(1, ...traces.map(t => t.end))
   $('time').max = duration
@@ -388,6 +390,37 @@ function download(name, content, type) {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+
+const posterDialog = $('posterDialog')
+function previewPoster() {
+  // Keep the exact SVG behind the preview. Only analyzed numbers reach
+  // the renderer, never raw file contents, file names or extra metadata.
+  const light = $('paper').checked
+  const svg = renderDial(paired,light)
+  const doc = new DOMParser().parseFromString(svg,'image/svg+xml')
+  $('posterPreview').replaceChildren(document.importNode(doc.documentElement,true))
+  const filename = light ? 'streamprint-paper.svg' : 'streamprint-night.svg'
+  $('posterSave').onclick = () => download(filename,svg,'image/svg+xml')
+}
+$('palette').onchange = previewPoster
+$('poster').onclick = () => {
+  if (!paired) return
+  if (frame) seek(+$('time').value)
+  previewPoster()
+  posterDialog.showModal()
+}
+$('posterClose').onclick = () => posterDialog.close()
+posterDialog.onclose = () => {
+  if (posterDialog.open) return
+  $('posterSave').onclick = null
+  $('posterPreview').replaceChildren()
+}
+posterDialog.onclick = event => {
+  if (event.target !== posterDialog) return
+  const r = posterDialog.getBoundingClientRect()
+  if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)
+    posterDialog.close()
 }
 
 $('peak').onclick = () => jumpTo(paired.at)

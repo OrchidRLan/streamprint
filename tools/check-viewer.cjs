@@ -40,6 +40,7 @@ async function check(browser, width) {
   const fits = async () => assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   const focused = () => page.evaluate(() => document.activeElement.id)
   await fits()
+  assert(!await page.isVisible('#poster'))
   for (const mode of ['steady','server','ui']) {
     await page.selectOption('#recording',mode)
     await fits()
@@ -85,6 +86,52 @@ async function check(browser, width) {
       assert.equal(parseInt(await page.textContent('#queue')),at.waitingCodePoints)
       assert.equal(await page.textContent('#oldest'),'Oldest wait '+(at.oldestWaitMs === null ? 'n/a' : at.oldestWaitMs+' ms'))
     }
+    if (mode === 'ui') {
+      const dialog = page.getByRole('dialog',{name:'Timing poster'})
+      const preview = page.locator('#posterPreview svg')
+      const time = await page.inputValue('#time')
+      if (touch) await page.locator('#poster').tap()
+      else await page.locator('#poster').press('Enter')
+      await dialog.waitFor()
+      assert.equal(await focused(),'posterClose')
+      assert.equal(await preview.getAttribute('viewBox'),'0 0 1080 1350')
+      assert.match(await preview.locator('desc').textContent(),/747 ms/)
+      assert.equal(await download('#posterSave'),await readFile(resolve(__dirname,'../examples/prints/ui.svg'),'utf8'))
+      if (touch) await dialog.getByText('Paper',{exact:true}).tap()
+      else {
+        await page.locator('#posterClose').focus()
+        await page.keyboard.press('Tab')
+        await page.keyboard.press('ArrowRight')
+      }
+      assert(await page.isChecked('#paper'))
+      const paper = execFileSync(process.execPath,[resolve(__dirname,'../print.js'),path,'--paper'],
+        {timeout:10000,encoding:'utf8'})
+      assert.equal(await download('#posterSave'),paper)
+      assert.equal(await preview.locator('rect').getAttribute('fill'),'#fbf8ef')
+      if (width === 320) {
+        for (const [w,h] of [[320,568],[568,320],[320,900]]) {
+          await page.setViewportSize({width:w,height:h})
+          assert(await dialog.evaluate(d => d.scrollWidth===d.clientWidth && d.scrollHeight===d.clientHeight))
+          const box = await preview.boundingBox()
+          assert(Math.abs(box.width/box.height-.8)<.001)
+        }
+      }
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({state:'hidden'})
+      await preview.waitFor({state:'detached'})
+      assert.equal(await focused(),'poster')
+      assert.equal(await page.inputValue('#time'),time)
+      // Opening the print pauses an active replay. Dismissing it leaves
+      // the recording at the moment when the preview opened.
+      await page.locator('#time').press('Home')
+      await page.locator('#play').press('Enter')
+      await page.locator('#poster').press('Enter')
+      await dialog.waitFor()
+      const paused = await page.inputValue('#time')
+      assert.match(await page.textContent('#play'),/Resume/)
+      await page.click('#posterClose')
+      assert.equal(await page.inputValue('#time'),paused)
+    }
   }
   await page.locator('#run').press('Enter')
   await page.waitForSelector('#experiment')
@@ -110,6 +157,11 @@ async function check(browser, width) {
   assert.equal(await focused(),'import1')
   assert.equal(await page.inputValue('#import1'),'')
   assert.equal(await page.inputValue('#recording'),'custom')
+  await page.click('#poster')
+  const poster = await download('#posterSave')
+  assert(!poster.includes('private'))
+  assert.match(poster,/6 CODE POINTS/)
+  await page.click('#posterClose')
   await page.click('#backlogTab')
   const queue = page.locator('#backlog')
   assert.match(await queue.getAttribute('aria-label'), /Peak 6 at 50 ms .*Nonempty for 80 ms/)
@@ -183,6 +235,7 @@ async function check(browser, width) {
   await fits()
   assert(!await page.isVisible('#peak'))
   assert(!await page.isVisible('#json'))
+  assert(!await page.isVisible('#poster'))
   assert(!await queue.isVisible())
   assert(!(await download('#save')).includes('DOM backlog'))
   if (width === 1280) {

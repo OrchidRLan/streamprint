@@ -12,7 +12,7 @@ Replay two streams side by side, or track a single response from app receipt to 
   <a href="examples/prints/batches.svg"><img width="32%" src="examples/prints/batches.svg" alt="Repeated batching. Eighty-three arrivals form seven fans, one for each DOM write."/></a>
 </p>
 
-**Server hold · UI hold · Repeated batching** — Follow each line from an arrival on the outer ring to a DOM write on the inner ring. The same 48 code points produced the first two prints. [Make a print from your own recording](#make-a-timing-print).
+**Server hold · UI hold · Repeated batching** — Follow each line from an arrival on the outer ring to a DOM write on the inner ring. The same 48 code points produced the first two prints. To [make a poster](#make-a-timing-print), select **UI hold** in the offline viewer and click **Poster**.
 
 ## Try it offline
 
@@ -34,6 +34,12 @@ Tab to **Import A** or **Import B** and press Enter to choose a JSON file. Impor
 
 ## Make a timing print
 
+Choose a browser recording, run the UI demo or import a paired JSON file. Open **Poster**, pick **Night** or **Paper**, then choose **Save SVG** inside the preview. The poster covers the entire recording. Press Escape to return to the same moment. The main toolbar’s **Save SVG** still exports the diagnostic charts.
+
+**Poster** needs both receipt and commit times for the same text. The default **HTTP pair** compares two independent requests. Switch to **UI hold** to see the second print above.
+
+### Generate from the terminal
+
 Use **Save pair** to collect a receipt-to-commit recording, or try [the three gallery recordings](examples) with Node.js 22+ from the repo root. The generator runs offline with no dependencies. The SVG uses system fonts.
 
 ```sh
@@ -41,9 +47,10 @@ mkdir -p .local
 node print.js examples/loopback/server.json > .local/server.svg
 node print.js examples/loopback/ui.json > .local/ui.svg
 node print.js examples/ui-batching.json > .local/batches.svg
+node print.js examples/loopback/ui.json --paper > .local/ui-paper.svg
 ```
 
-The [generator](shared/print.js) writes a 1080 × 1350 vector illustration to stdout. Use `-` to read JSON from stdin. A single HTTP capture lacks a DOM track, so the generator requires a paired recording. The SVG contains timing geometry and summary statistics. Review it before sharing.
+The [generator](shared/print.js) writes a 1080 × 1350 vector illustration to stdout. Use `-` to read JSON from stdin. The SVG contains timing geometry and summary statistics. Review it before sharing.
 
 Time starts just to the right of the opening at the top and runs clockwise. Both rings use the same clock. A straight radius means arrival and commit happened within the same millisecond. A sweeping curve shows how long the text waited. Repeated fans reveal batching. Larger dots combine displayed positions with identical timestamps.
 

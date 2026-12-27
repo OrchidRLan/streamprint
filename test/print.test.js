@@ -29,6 +29,17 @@ test('every gallery print is reproducible from its published timing data', () =>
   }
 })
 
+test('the paper palette changes only color, including when reading from stdin', () => {
+  const result = run(['--paper','-'],read('loopback/ui.json'))
+  assert.equal(result.status,0)
+  assert.equal(result.stderr,'')
+  const night = read('prints/ui.svg')
+  assert.notEqual(result.stdout,night)
+  const withoutColors = svg => svg.replace(/#[0-9a-f]{6}/gi,'')
+  assert.equal(withoutColors(result.stdout),withoutColors(night))
+  assert.equal(run(['--paper','--paper','-'],read('loopback/ui.json')).status,2)
+})
+
 test('dial sectors include a short peak and exclude the instant it is flushed', () => {
   const pair = analyze([[0,1],[3,4],[11,1],[2880,1]],[[4,5],[20,1],[2880,1]])
   const peaks = Array.from(dialPeaks(pair))

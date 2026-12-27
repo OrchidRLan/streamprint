@@ -13,7 +13,8 @@ DIST = ROOT / "dist"
 ARCHIVE = DIST / "streamprint.zip"
 ENTRY = "streamprint.html"
 SAMPLES = "examples/loopback/samples.js"
-SCRIPTS = ("examples/pair.js", SAMPLES, "shared/metrics.js", "recorder.js", "view.js")
+SCRIPTS = ("examples/pair.js", SAMPLES, "shared/metrics.js", "shared/print.js",
+           "recorder.js", "view.js")
 
 
 def samples():

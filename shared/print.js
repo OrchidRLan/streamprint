@@ -14,10 +14,15 @@ function dialPeaks(pair) {
 }
 
 // Render an analyzed receipt-commit pair as a portable timing print.
-function renderDial(pair) {
+function renderDial(pair, light = false) {
   const [receipt,commit] = pair.traces
-  const ink = '#f6f2e8', muted = '#a4b3c0', paper = '#101827'
-  const startInk = '#deff63', endInk = '#ff7048'
+  const {ink,muted,paper,startInk,endInk,tint1,tint2,rule,grid,rim} = light ? {
+    ink:'#18202c', muted:'#455064', paper:'#fbf8ef', rule:'#88929d', grid:'#cbd2d5',
+    startInk:'#2445b8', endInk:'#bc3d18', tint1:'#ae4768', tint2:'#226b85', rim:'#057669'
+  } : {
+    ink:'#f6f2e8', muted:'#a4b3c0', paper:'#101827', rule:'#556271', grid:'#344458',
+    startInk:'#deff63', endInk:'#ff7048', tint1:'#f6bd8f', tint2:'#6bdccd', rim:'#70dfcc'
+  }
   const sans = 'Arial,Helvetica,sans-serif'
   const mono = 'ui-monospace,Consolas,monospace'
   const number = n => n.toLocaleString('en-US')
@@ -101,12 +106,12 @@ function renderDial(pair) {
   <desc id="desc">Time runs clockwise from 0 to ${number(commit.end)} ms. Each line connects a code point's arrival on the outer ring to its DOM update on the inner ring. ${coverage}. The 95th percentile wait is ${p95} ms. Longest receipt gap ${gap(receipt)}, longest DOM gap ${gap(commit)}. Peak backlog ${number(pair.peak)} code points.</desc>
   <defs>
     <radialGradient id="thread" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${outer}">
-      <stop offset=".36" stop-color="${endInk}"/><stop offset=".55" stop-color="#f6bd8f"/>
-      <stop offset=".78" stop-color="#6bdccd"/><stop offset="1" stop-color="${startInk}"/>
+      <stop offset=".36" stop-color="${endInk}"/><stop offset=".55" stop-color="${tint1}"/>
+      <stop offset=".78" stop-color="${tint2}"/><stop offset="1" stop-color="${startInk}"/>
     </radialGradient>
   </defs>
   <rect width="1080" height="1350" fill="${paper}"/>
-  <path d="M54 81H1026M54 1131H1026M54 1280H1026" stroke="#556271" fill="none"/>
+  <path d="M54 81H1026M54 1131H1026M54 1280H1026" stroke="${rule}" fill="none"/>
   <g transform="translate(55 36)" fill="${startInk}">
     <path d="M0 6h5v12H0zM9 0h5v24H9zM18 4h5v16H18zM27 1h5v22H27z"/>
   </g>
@@ -118,10 +123,10 @@ function renderDial(pair) {
     <text x="1025" y="191" fill="${endInk}" text-anchor="end">Commit</text>
   </g>
   <g transform="translate(540 657)">
-    <g fill="none" stroke="#344458">
+    <g fill="none" stroke="${grid}">
       <path d="${[125,181,237,293,348,367,429].map(ring).join('')}"/>
       <path d="${ticks.join('')}" stroke="${muted}" stroke-width="1.4"/>
-      <path d="${bars.join('')}" stroke="#70dfcc" stroke-width="3.6"/>
+      <path d="${bars.join('')}" stroke="${rim}" stroke-width="3.6"/>
       <path d="${threads.join('')}" stroke="url(#thread)" stroke-width="${pair.flow.length > 90 ? 1.8 : 2.7}"/>
     </g>
     ${marks(0,outer,startInk)}
