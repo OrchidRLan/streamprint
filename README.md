@@ -22,7 +22,15 @@ node probe.js http://127.0.0.1:11434/api/chat llama3.2 > .local/a.json
 node probe.js http://127.0.0.1:11434/api/chat llama3.2 > .local/b.json
 ```
 
-Import the files into A and B. For OpenAI-compatible Chat Completions use the full endpoint ending in `/v1/chat/completions` and its model ID. Remote endpoints require HTTPS. Only set `STREAMPRINT_KEY` for a trusted remote host. It receives that bearer token and your prompt. Requests may incur provider charges. Set `STREAMPRINT_PROMPT` to override the default rain prompt. Redirects are disabled.
+Import the files into A and B. Use the full URL for your model server.
+
+| Endpoint | Probe input | Visible text | Required end marker |
+| --- | --- | --- | --- |
+| [Ollama chat](https://docs.ollama.com/api/chat) · `/api/chat` | `messages` | `message.content` | `done: true` |
+| [Ollama generate](https://docs.ollama.com/api/generate) · `/api/generate` | `prompt` | `response` | `done: true` |
+| Chat Completions · `/v1/chat/completions` | `messages` | choice 0 · `delta.content` | `[DONE]` |
+
+Remote endpoints require HTTPS. Only set `STREAMPRINT_KEY` for a trusted remote host. It receives that bearer token and your prompt. Requests may incur provider charges. Set `STREAMPRINT_PROMPT` to override the default rain prompt. Redirects are disabled.
 
 ## What the clock measures
 
@@ -32,19 +40,26 @@ Import the files into A and B. For OpenAI-compatible Chat Completions use the fu
 
 Each pair contains milliseconds since the request began and the number of Unicode code points in a nonempty visible text delta. The example waits 220 ms for text, then has a maximum gap of 759 ms. One chunk has no measurable gap. Simultaneous events are valid. The viewer accepts files up to 2 MB and 50,000 events.
 
-The probe observes complete events at the client. It excludes thinking, tool calls and the wait after the last text. It cannot isolate model compute, network buffering, or browser painting. Chunks are not tokens. Timing and lengths can still reveal patterns. Review traces before sharing.
+The probe timestamps each decoded block at the client. Events completed in the same block share one timestamp, so a large batch does not gain artificial gaps from parsing each record. It excludes thinking, tool calls and the wait after the last text. It cannot isolate model compute, network buffering, or browser painting. Chunks are not tokens. Timing and lengths can still reveal patterns. Review traces before sharing.
 
-The SSE reader expects choice zero text deltas and a final [DONE]. The NDJSON reader expects Ollama content and a done marker. Incomplete streams fail. Compatibility here is tested against fixtures.
+### Reader behavior
+
+- [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) (`text/event-stream`) accepts CR, LF or CRLF, comments and multiline data. A blank line must finish each event, including the sentinel. A lone unindexed choice is treated as choice zero.
+- [Ollama streams](https://docs.ollama.com/api/streaming) use `application/x-ndjson`. The reader also accepts `application/ndjson` and a final JSON record without a newline.
+- Missing end markers, invalid UTF-8, malformed JSON and empty output fail the capture. The probe times out after 120 seconds and limits each line or assembled data field to 2,097,152 UTF-16 code units, with up to 4,096 data lines per SSE event and 50,000 text chunks per trace.
+
+Compatibility is tested against fixtures. The HTTP demo sends two controlled streams without contacting any model server.
 
 ## Reproduce
 
 ```sh
 node --test
+node tools/check-http.js
 node demo.js --check
 node demo.js
 ```
 
-The last command replaces the demo pair with a fresh loopback recording. OS scheduling affects exact timings.
+The HTTP check runs the CLI against a loopback server and checks that synthetic text and credentials stay out of the trace and CLI errors. The last command replaces the demo pair with a fresh loopback recording. OS scheduling affects exact timings.
 
 ### Stress-test replay
 
