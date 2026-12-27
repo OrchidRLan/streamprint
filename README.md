@@ -14,6 +14,8 @@ Replay two streams side by side, or track a single response from app receipt to 
 
 **Server hold · UI hold · Repeated batching** — Follow each line from an arrival on the outer ring to a DOM write on the inner ring. The same 48 code points produced the first two prints. To [make a poster](#make-a-timing-print), select **UI hold** in the offline viewer and click **Poster**.
 
+**[Run a real model locally](examples/stories)** · One CPU-generated stream reached two DOM elements in Chromium. Writing each delta took 256 appends. Waiting for animation frames took six, with a p95 wait of 15 ms in this run. Both outputs matched the model author’s reference. [See the six batches](examples/stories/frame.svg) or inspect the [timing data](examples/stories/frame.json) offline.
+
 ## Try it offline
 
 Unzip the download and open **streamprint.html** in a browser. Everything runs in that one file. You can disconnect from the network. If you cloned the repo, open **index.html** instead.

@@ -6,6 +6,8 @@
 
 Streamprint 把同一段文字的两个时间点连起来。蓝点表示应用收到文字，橙点表示应用把文字写入页面。沿着线看，就能找出哪些文字已经到了，却还在等待显示。
 
+想看真实模型的输出节奏，可以直接打开[本地推理实验](examples/stories)和[六次页面更新的时间盘](examples/stories/frame.svg)。同一条生成流送到两个页面元素，逐块追加写了 256 次，按帧合并只写了 6 次。两边最终文字完全相同。
+
 ![UI hold 录制停在第 812 毫秒，12 个码点已到达应用，仍在等待写入页面](examples/preview.png)
 
 ## 试着停在第 812 毫秒
@@ -76,6 +78,28 @@ node report.js examples/loopback/ui.json --max-gap-ms 200 --max-ui-p95-ms 200
 | UI hold | 35 ms | 846 ms | 747 ms | `--max-ui-p95-ms` |
 
 p95 按码点计算。第二次录制里，至少 95% 的码点在收到后的 747 ms 内写入了页面。即使指定了快照时间，阈值检查仍覆盖整份录制。详见[命令行参数和退出码](README.md#check-traces-in-ci)。
+
+## 在本机跑一次小模型
+
+[这次实验](examples/stories)使用公开的 [stories260K 模型](https://huggingface.co/karpathy/tinyllamas/tree/0bd21da7698eaf29a0d7de3992de8a46ef624add/stories260K)，直接在 CPU 上逐步生成文字。应用收到同一个文本块时，两条记录共用一个接收时间。第一条立即写入 DOM，第二条等到浏览器下一次动画帧回调再一起写入。
+
+不安装模型也能检查当时发生了什么。在第 50 毫秒，两边都收到了 358 个码点。第一条已全部写入，第二条写入了 332 个，还剩 26 个在等。
+
+```sh
+node report.js examples/stories/immediate.json --at-ms 50
+node report.js examples/stories/frame.json --at-ms 50
+```
+
+要重新实测，在仓库根目录运行下面四条命令。前三条需要联网安装浏览器工具并下载合计约 1.06 MB 的模型权重和词表。最后一条只在本机运行，无需密钥或付费推理服务。
+
+```sh
+npm ci --ignore-scripts
+npx playwright install --only-shell chromium
+node tools/stories/get-model.js
+node tools/stories/run.js
+```
+
+实验会核对两边最终文字与模型作者的参考输出，只把时间、长度和海报存入 `.local/stories/run-*`。本次按帧合并的等待时间 p95 为 15 ms。两种写法共享浏览器主线程，减少写入次数不一定意味着 CPU 耗时按比例减少。帧率和机器负载也会影响结果。
 
 ## 换成自己的数据
 
