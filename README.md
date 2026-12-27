@@ -305,6 +305,15 @@ For a URL ending in `/responses` or `/responses/`, the probe requests [`store: f
 
 ## Check traces in CI
 
+**Have recordings from both ends of one response?** [Check how closely the app follows the server](examples/stages#check-both-stages-in-ci) with `align.js`. In this example the reader fell behind by 802 ms at position 13, then caught up. The check still fails when you inspect the last position.
+
+```sh
+node align.js examples/stages/reader-writes.json examples/stages/reader.json \
+  --point 48 --max-abs-shift-ms 200 --max-ui-wait-ms 200 --json
+```
+
+**Checking the user experience?** A long server pause can leave both clocks in sync. Use `report.js` to catch gaps and startup delays in the browser recording itself.
+
 To try a gap budget before enforcing it, run `node tools/soak.js examples/soak/pairs.ndjson --try-gap-ms 50`. This [offline experiment](examples/soak) counts how many of the recorded requests would have exceeded the limit. The report below enforces it on an individual recording.
 
 Run the report from the repository with Node.js 22 or later. The included example is offline and uses a recorded browser run with synthetic input.

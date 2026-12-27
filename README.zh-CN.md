@@ -124,6 +124,19 @@ node align.js examples/stages/ui-writes.json examples/stages/ui.json --point 13
 
 `Receipt shift` 表示相对首个码点的延迟变化，负值表示应用端用时更短。它不包含首次接收前的延迟，毫秒取整和时钟速率差异也会影响结果。请使用同一请求、内容和顺序都一致的录制，码点总数相同无法证明内容一致。[参数和文件格式](examples/stages#align-your-own-recordings)
 
+### 到最后已经追上了，CI 还能发现中途的停顿吗？
+
+下面的命令只展示第 48 个码点的详情，但两个阈值都会检查整段记录。
+
+```sh
+node align.js examples/stages/reader-writes.json examples/stages/reader.json \
+  --point 48 --max-abs-shift-ms 200 --max-ui-wait-ms 200
+```
+
+最后两端只差 −1 ms，检查仍以退出码 1 报告第 13 个码点的 **+802 ms**。把两个文件名中的 `reader` 都改成 `ui`，超限的就变成第 13 个码点写入 DOM 前的 **814 ms** 等待。改成 `server` 时两项均通过，因为两端一起停了。要同时发现这类停顿，可再运行 `node report.js examples/stages/server.json --max-gap-ms 200` 检查接收间隔。
+
+`--max-abs-shift-ms` 检查相对首个码点的时间差的绝对值，正负两个方向都算。等于阈值时通过。加 `--json` 可读取每项检查的峰值和首次达到峰值的位置。缺少 DOM 记录却要求检查页面等待时间时，退出码为 2。[对照表和参数说明](examples/stages#check-both-stages-in-ci)
+
 ### 第一批文字等了多久才写入页面？
 
 两次写入之间的间隔无法反映首次写入前的等待。用[这份浏览器录制](examples/ui-batching.json)试一下。

@@ -85,6 +85,35 @@ node align.js examples/stages/reader-writes.json examples/stages/reader.json --s
 
 The chart groups longer texts into 256 columns. Each preserves the largest positive shift, largest negative shift and longest UI wait present in the group. The highlighted dots and all numerical results use exact positions. The [alignment code](../../shared/align.js) walks event boundaries without allocating an entry per character.
 
+## Check both stages in CI
+
+Suppose you changed the browser’s stream reader. A 200 ms limit on gaps between receipts catches **both** the server hold and the reader hold. To see when the browser fell behind the server, check the change in elapsed time at every text position. Check the wait for the DOM separately.
+
+Run this from the repository root. The command selects the last position for inspection but checks the whole response. It deliberately exits with code 1.
+
+```sh
+node align.js examples/stages/reader-writes.json examples/stages/reader.json \
+  --point 48 --max-abs-shift-ms 200 --max-ui-wait-ms 200
+```
+
+```text
+FAIL  --max-abs-shift-ms 200 · shift +802 ms at #13
+PASS  --max-ui-wait-ms 200 · wait 0 ms at #1
+```
+
+By position 48 the shift is just −1 ms. The failure points to the earlier peak. Try replacing `reader` in both file names with `steady`, `server` or `ui`.
+
+| Recording | Peak shift by magnitude | Longest UI wait | Exit with both limits at 200 ms |
+| --- | ---: | ---: | --- |
+| Steady | −1 ms | 0 ms | 0 |
+| Server hold | −1 ms | 0 ms | 0 |
+| Reader hold | +802 ms | 0 ms | 1 · shift |
+| UI hold | +1 ms | 814 ms | 1 · UI wait |
+
+These limits describe how closely the app follows the server. A server pause can pass both. Keep a [separate gap check](../../README.md#check-traces-in-ci) if you also need smooth output. A negative shift can signal catch-up after an unusually late first receipt. The absolute check counts either direction. Choose thresholds from repeated runs on your own system.
+
+Add `--json` for `status` and `checks`. Each check includes `limitMs`, the nonnegative `actualMs`, the earliest `point` at that peak, and its `status`. The shift check also includes signed `shiftMs`. Equality passes. Asking for UI wait with a receipt-only file yields `unavailable`, null measurement and position, and exit 2 even if the shift also failed. Invalid arguments or input exit 2 without a report. Export `--svg` separately.
+
 ## What changed in each run
 
 1. **Steady** schedules one SSE delta every 32 ms on a local HTTP server. Chromium appends each one as the parser delivers it.
@@ -107,7 +136,7 @@ The injected delay identifies the cause here. In a deployed app with regular ser
 Verify the saved summaries and [chart](../../tools/stage-print.js) offline without installing packages. The tests also shift the two clock origins independently and check that the result is unchanged.
 
 ```sh
-node --test test/stages.test.js
+node --test test/stages.test.js test/align.test.js
 ```
 
 To collect a fresh set, install the browser dependencies and run the experiment.
