@@ -9,11 +9,12 @@ function setupClocks() {
     steady:'The server sent each delta as scheduled. The app wrote it immediately.',
     server:'The server held 24 deltas and sent them with the next one.',
     reader:'The browser held a block of bytes for 800 ms before parsing it.',
-    ui:'The app held 24 deltas before writing them to the page.'
+    ui:'The app held 24 deltas before writing them to the page.',
+    frame:'One CPU response, 7 frame batches. Step between 311 and 312.',
+    immediate:'Same CPU response. Each of the 256 deltas went straight to the DOM.'
   }
   const runs = {}
   let active, current, geometry, revision = 0
-  let demoPoint = slider.valueAsNumber
   function prepare(writer,pair) {
     const aligned = alignStages(writer,{pair},256)
     const {codePoints} = aligned.summary
@@ -28,12 +29,23 @@ function setupClocks() {
     const span = Math.max(1,Math.ceil(end/unit))*unit
     return {points,aligned,span}
   }
-  for (const key of Object.keys(stories)) {
+  // Share position and scale only within one experiment. The separate
+  // CPU recording has a different text length and a much shorter span.
+  function group(keys,point) {
+    const span = Math.max(...keys.map(key=>runs[key].span))
+    const cursor = {point}
+    for (const key of keys) Object.assign(runs[key],{cursor,span})
+  }
+  const holds = ['steady','server','reader','ui']
+  for (const key of holds) {
     runs[key] = prepare(summarize(recordings[key+'-writes']),analyzePair(recordings[key]))
   }
-  // Share the duration scale when moving between controlled experiments.
-  const demoSpan = Math.max(...Object.values(runs).map(run=>run.span))
-  for (const run of Object.values(runs)) run.span = demoSpan
+  group(holds,slider.valueAsNumber)
+  const cpu = expandClockTrial(window.stories.immediate.received,window.clockTrial)
+  const writer = summarize(cpu.writer)
+  const policies = ['frame','immediate']
+  for (const key of policies) runs[key] = prepare(writer,analyzePair(cpu[key]))
+  group(policies,runs.frame.aligned.summary.maxWait.point)
 
   function draw() {
     if (!dialog.open || !active) return
@@ -70,7 +82,7 @@ function setupClocks() {
   function updatePoint(announce=false) {
     current = active.aligned.inspect(slider.valueAsNumber)
     const {point,serverElapsedMs,receiptElapsedMs,shiftMs,uiWaitMs} = current
-    if ($('clockImported').hidden) demoPoint = point
+    if (active.cursor) active.cursor.point = point
     const focus = geometry(current)
     const path = focus.links.join('')
     $('stageFocus').innerHTML = `<path d="${path}" fill="none" stroke-width="5"/>
@@ -90,13 +102,14 @@ function setupClocks() {
     if (announce) $('clockAnnouncement').textContent = 'Code point '+detail
   }
 
-  function showRun(run,story,custom) {
+  function showRun(run,story) {
     active = run
+    const custom = !run.cursor
     $('clockError').textContent = ''
     $('clockModes').hidden = custom
     $('clockImported').hidden = !custom
     slider.max = run.aligned.summary.codePoints
-    slider.valueAsNumber = custom ? run.aligned.inspect().point : demoPoint
+    slider.valueAsNumber = run.cursor?.point ?? run.aligned.inspect().point
     dialog.classList.toggle('longPoints',slider.max.length > 6)
     dialog.classList.toggle('longTimes',run.span >= 100000)
     $('stageStory').textContent = story
@@ -106,7 +119,7 @@ function setupClocks() {
   function choose() {
     revision++
     const mode = $('clockModes').querySelector(':checked').value
-    showRun(runs[mode],stories[mode],false)
+    showRun(runs[mode],stories[mode])
   }
   $('clockDemos').onclick = () => {
     choose()
@@ -156,7 +169,7 @@ function setupClocks() {
     }
     const count = (track,word) => number.format(track.events.length)+' '+word+(track.events.length===1?'':'s')
     const story = [count(writer,'server write'),count(app,'receipt'),count(dom,'DOM write')].join(' · ')
-    showRun(prepare(writer,pair),story,true)
+    showRun(prepare(writer,pair),story)
   }
   $('compare').onclick = () => {
     if (frame) seek(+$('time').value)

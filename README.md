@@ -22,7 +22,9 @@ Unzip the download and open **streamprint.html** in a browser. Everything runs i
 
 **Try Compare clocks.** Follow one code point from server write to app receipt to DOM write in [four recorded experiments](examples/stages#try-the-clock-comparison). Start at position 13 and switch from **Reader hold** to **UI hold**. The long pause moves from before receipt to after it. Use **−** and **+** to step through text that arrived in the same millisecond.
 
-**Bring two files.** In **Compare clocks**, click **Open 2 files** and select a server write trace and a browser receipt-commit pair from the same response. Try [these CPU model recordings](examples/stories/aligned#verify-the-boundary-offline). Step back once to see UI wait drop from 18 ms to zero. Both files stay on your device.
+**See one frame make a difference.** Choose **CPU frame** in the same dialog. At position 312 the text waited 18 ms for a DOM write. Step back once. The app received position 311 in the same millisecond and wrote it immediately. Switch to **CPU delta** to see both positions written on arrival. [Explore the measured boundary](examples/stories/aligned#verify-the-boundary-offline).
+
+**Bring two files.** In **Compare clocks**, click **Open 2 files** and select [a server write trace and a browser receipt-commit pair](examples/stages#open-your-own-files) from the same response. Both files stay on your device.
 
 Open the **HTTP pair** menu and select **CPU model**. The replay starts paused at 50 ms. **Per frame** has written 332 of the 358 code points received. Select **Per delta** to see all 358 written at that same instant. **Resume** plays the recording at 0.05× speed by default. The timestamps always show measured milliseconds. The download includes just the timings and lengths from this experiment, with no model weights or generated text.
 
@@ -404,7 +406,7 @@ python3 tools/build-viewer.py --check  # Compare the published bytes with source
 python3 tools/build-viewer.py          # Rebuild after editing the viewer
 ```
 
-The builder regenerates `examples/loopback/samples.js` and `examples/stories/samples.js` from the JSON and NDJSON recordings for direct local playback. It checks that each pair of model policies shares one receipt timeline. Tests reconstruct all 24 trial recordings and compare every event with the originals. Commit changed generated files with their source. CI checks both the recordings and the ZIP.
+The builder regenerates `samples.js` in `examples/loopback`, `examples/stories` and `examples/stages` for direct local playback. It checks that each pair of CPU policies shares a receipt timeline and that server writes match the generated piece sizes. Tests reconstruct all 24 trial recordings and the separate three-track CPU example, then compare every event with the originals. Commit changed generated files with their source. CI checks both the recordings and the ZIP.
 
 ### Check the offline viewer
 

@@ -230,7 +230,7 @@ html:has(#clocks[open]){overflow:hidden}
 #clocksClose,#clockScrub button{padding:0;font-size:22px;line-height:1}
 #clockModes,#clockImported{margin:18px 0 12px}
 #clockModes:not([hidden]){display:grid}
-#clockModes{grid-template-columns:repeat(4,1fr);gap:8px}
+#clockModes{grid-template-columns:.85fr 1.1fr 1.1fr .95fr 1fr 1fr;gap:8px}
 #clockImported:not([hidden]){display:flex;align-items:center;gap:12px;justify-content:space-between}
 #clockImported button{flex-shrink:0}
 #clockImported b{color:#deff63}
@@ -240,6 +240,7 @@ html:has(#clocks[open]){overflow:hidden}
 #clockModes label{position:relative}
 #clockModes input{position:absolute;opacity:0;inset:0;width:100%;height:100%;z-index:1;margin:0;cursor:pointer}
 #clockModes span{display:grid;place-items:center;min-height:44px;font:13px ui-monospace,monospace;border:1px solid #64738a;border-radius:7px}
+#clockModes .cpu span{color:#a6ebcd;border-color:#60897c}
 #clockModes input:hover+span{border-color:white}
 #clockModes input:checked+span{color:#101827;background:#deff63;border-color:#deff63;font-weight:bold}
 #clocks p{margin:0;color:#c6d4e2;font-size:14px;line-height:1.42}
@@ -268,14 +269,21 @@ html:has(#clocks[open]){overflow:hidden}
   #clockScrub label{font-size:12px}
   #clockFoot{padding-top:10px}
 }
-@media(max-width:650px){.clocks-head>span{display:none}}
+@media(max-width:650px){
+  .clocks-head>span{display:none}
+  #clockModes span{font-size:11px}
+}
+@media(max-width:530px),(max-width:650px) and (min-height:511px){
+  #clockModes{grid-template-columns:repeat(3,1fr)}
+  #clockModes span{font-size:12px}
+}
 @media(max-width:530px){
   .clocks-head{gap:6px}
   .clocks-head h2{font-size:23px}
   #clocks .upload{padding-inline:8px;white-space:nowrap}
   #saveAlignment{padding-inline:10px}
   #saveAlignment span{display:none}
-  #clockModes,#stageValues{grid-template-columns:repeat(2,1fr)}
+  #stageValues{grid-template-columns:repeat(2,1fr)}
   #stageValues{gap:5px 10px}
   #stageStory,#clockError{min-height:2.84em}
   #clockScrub{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 8px}
@@ -422,11 +430,13 @@ html:has(#clocks[open]){overflow:hidden}
     <button id="clocksClose" aria-label="Close clock comparison" autofocus>×</button>
   </div>
   <span id="clockHint" class="sr-only">Choose two JSON files from the same response. Select a server write trace and a browser receipt-commit pair with identical text in the same order.</span>
-  <div id="clockModes" role="radiogroup" aria-label="Where the stream paused">
+  <div id="clockModes" role="radiogroup" aria-label="Recorded stream">
     <label><input type="radio" name="stage" value="steady"><span>Steady</span></label>
     <label><input type="radio" name="stage" value="server"><span>Server hold</span></label>
     <label><input type="radio" name="stage" value="reader" checked><span>Reader hold</span></label>
     <label><input type="radio" name="stage" value="ui"><span>UI hold</span></label>
+    <label class="cpu"><input type="radio" name="stage" value="frame"><span>CPU frame</span></label>
+    <label class="cpu"><input type="radio" name="stage" value="immediate"><span>CPU delta</span></label>
   </div>
   <div id="clockImported" hidden>
     <p><b>Local files</b> · Use one response with unchanged text and order.</p>

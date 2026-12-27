@@ -20,22 +20,34 @@ SCRIPTS = ("examples/pair.js", *(f"examples/{name}/samples.js" for name in SAMPL
            "shared/align.js", "shared/alignment-print.js", "recorder.js", "view.js", "clocks.js")
 
 
-def compact_trials(directory, reference):
-    # One shared sequence of piece sizes. Store each trial's own arrival
-    # times, exceptions to immediate writes, and every frame batch.
+def compact_policies(immediate, frame, sizes):
+    # Store the shared arrival times once, then only the exceptions to
+    # immediate writes and the list of frame batches.
+    events = immediate["received"]
+    writes = immediate["committed"]
+    if events != frame["received"] or any([n for _, n in row] != sizes for row in (events, writes)):
+        raise ValueError("CPU trials must share piece sizes and each policy pair must share arrivals")
+    changed = [[i, time] for i, (time, _) in enumerate(writes) if time != events[i][0]]
+    return [[time for time, _ in events], changed, frame["committed"]]
+
+
+def compact_trials(directory, sizes):
     records = [json.loads(line) for line in (directory / "trials.ndjson").read_text(encoding="utf-8").splitlines()]
     if len(records) != 24:
         raise ValueError("Expected 12 complete CPU trials")
-    sizes = [size for _, size in reference]
-    compact = []
-    for immediate, frame in zip(records[::2], records[1::2]):
-        events = immediate["received"]
-        writes = immediate["committed"]
-        if events != frame["received"] or any([n for _, n in row] != sizes for row in (events, writes)):
-            raise ValueError("CPU trials must share piece sizes and each policy pair must share arrivals")
-        changed = [[i, time] for i, (time, _) in enumerate(writes) if time != events[i][0]]
-        compact.append([[time for time, _ in events], changed, frame["committed"]])
-    return compact
+    return [compact_policies(a, b, sizes) for a, b in zip(records[::2], records[1::2])]
+
+
+def compact_clock_trial(directory, sizes):
+    # This request has a server trace. Keep it separate from the original
+    # CPU example and the 12 repeated trials, even though the text matches.
+    def load(name):
+        return json.loads((directory / "aligned" / f"{name}.json").read_text(encoding="utf-8"))
+
+    writes = load("server-writes")["events"]
+    if [n for _, n in writes] != sizes:
+        raise ValueError("CPU server writes must match the generated pieces")
+    return [[time for time, _ in writes], compact_policies(load("immediate"), load("frame"), sizes)]
 
 
 def samples(name):
@@ -47,8 +59,11 @@ def samples(name):
         raise ValueError("The two DOM policies must share one receipt timeline")
     result = f"window.{name}=" + json.dumps(pairs, separators=(",", ":")) + "\n"
     if name == "stories":
-        trials = compact_trials(directory, pairs["immediate"]["received"])
+        sizes = [size for _, size in pairs["immediate"]["received"]]
+        trials = compact_trials(directory, sizes)
         result += "window.storyTrials=" + json.dumps(trials, separators=(",", ":")) + "\n"
+        clock = compact_clock_trial(directory, sizes)
+        result += "window.clockTrial=" + json.dumps(clock, separators=(",", ":")) + "\n"
     return result
 
 

@@ -27,6 +27,19 @@ test('the offline study reconstructs every original event in both policies acros
   assert.deepEqual([13,14,15].map(five.backlogAt),[186,198,0])
 })
 
+test('the clock comparison uses all three tracks from the instrumented CPU request',()=>{
+  const window = {}
+  runInNewContext(file('samples.js').toString(),{window})
+  const {stories,clockTrial} = JSON.parse(JSON.stringify(window))
+  const trial = study.expandClockTrial(stories.immediate.received,clockTrial)
+  assert.deepEqual(trial,{
+    writer:JSON.parse(file('aligned/server-writes.json')),
+    immediate:JSON.parse(file('aligned/immediate.json')),
+    frame:JSON.parse(file('aligned/frame.json'))
+  })
+  assert.notDeepEqual(trial.frame.received,stories.frame.received)
+})
+
 test('the model runner accepts a bounded trial count without silently repeating',()=>{
   assert.deepEqual(runOptions([]),{count:1,check:false})
   assert.deepEqual(runOptions(['--repeat','30','--check']),{count:30,check:true})

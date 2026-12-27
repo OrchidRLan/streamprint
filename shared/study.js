@@ -10,4 +10,10 @@ function expandTrials(reference, recordings) {
   })
 }
 
-if (typeof module !== 'undefined') module.exports = {expandTrials}
+function expandClockTrial(reference,[writeTimes,policies]) {
+  const events = writeTimes.map((time,i)=>[time,reference[i][1]])
+  const [pair] = expandTrials(reference,[policies])
+  return {writer:{version:1,events},...pair}
+}
+
+if (typeof module !== 'undefined') module.exports = {expandTrials,expandClockTrial}

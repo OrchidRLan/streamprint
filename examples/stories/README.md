@@ -79,7 +79,7 @@ node report.js .local/trial-5.json --at-ms 14
 
 ## Trace one response from the server
 
-In a [separate run with server instrumentation](aligned), the browser received code points 311 and 312 in the same millisecond. One went into the third frame batch. The other waited 18 ms for the fourth. You can inspect this boundary offline using the server and app recordings from that request.
+In a [separate run with server instrumentation](aligned), the browser received code points 311 and 312 in the same millisecond. One went into the third frame batch. The other waited 18 ms for the fourth. In **Compare clocks**, select **CPU frame** and switch to **CPU delta** to keep the same position and compare both policies.
 
 ## Reproduce with a real CPU model
 

@@ -70,6 +70,7 @@ async function check(browser, width) {
   assert(!await page.isVisible('#poster'))
   assert(!await page.isVisible('#diagnosis'))
   await checkClocks(page,touch)
+  await paceExports()
   for (const mode of ['steady','server','ui']) {
     await page.selectOption('#recording',mode)
     await fits()

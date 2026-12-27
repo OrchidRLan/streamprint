@@ -29,7 +29,7 @@ Click **Open 2 files** and select both JSON files at once, in either order. The 
 
 The first selection marks the earliest position with the largest absolute receipt shift or UI wait. The background connects up to 128 evenly spaced positions. The highlighted line follows the exact position you choose. **Demos** returns to the previous experiment and position. Invalid files leave the last valid plot and export in place. File names and extra JSON fields stay out of the chart.
 
-Try [a real CPU model run](../stories/aligned#verify-the-boundary-offline) to see two positions received within the same millisecond land in different DOM batches.
+You can also choose **CPU frame** or **CPU delta** to try [a real CPU model run](../stories/aligned#verify-the-boundary-offline) with no extra files. The CPU example and the four controlled experiments each keep their own selected position and scale.
 
 ## Follow the 13th code point
 

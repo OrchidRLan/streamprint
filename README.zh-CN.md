@@ -102,7 +102,7 @@ p95 按码点计算。第二次录制里，至少 95% 的码点在收到后的 7
 
 ![第 13 个码点在服务端的相对写入时间是 410 毫秒，在应用端的相对接收时间是 1,212 毫秒，接收后立刻写入了 DOM](examples/stages/explorer.png)
 
-窗口里有四次本地合成流录制。切换时，选中的文字位置保持不变。点 **SVG** 可保存[相对首个码点的延迟变化图](examples/stages/reader-alignment.svg)，按 Esc 回到原来的回放时刻。
+前四个选项是本地合成流实验。后两个选项展示[同一次 CPU 推理的两种页面更新方式](#同一毫秒到达为什么要多等一帧)。每组都记住自己选中的文字位置，组内切换时刻度保持不变。点 **SVG** 可保存[相对首个码点的延迟变化图](examples/stages/reader-alignment.svg)，按 Esc 回到原来的回放时刻。
 
 **导入自己的录制**时，点 **Open 2 files**，同时选中同一次请求的服务端写入记录（上限 2 MB）和浏览器接收与写入记录（上限 4 MB）。顺序不限，文件只在本机读取。背景最多画出 128 个均匀采样的位置，黄色连线和读数始终对应选中的准确位置。点 **Demos** 可回到刚才的示例。
 
@@ -188,6 +188,10 @@ node tools/stories/run.js
 ### 同一毫秒到达，为什么要多等一帧？
 
 在[另一次带服务端记录的推理](examples/stories/aligned)里，第 311 和 312 个码点都在第 45 毫秒到达。按帧合并时，第三次写入刚好写到第 311 个码点。第 312 个要等到第 63 毫秒，才随下一批写入。逐块追加时，这两个码点都在第 45 毫秒写入了 DOM。
+
+打开 **Compare clocks**，选择 **CPU frame**。第 312 个码点在应用里等了 18 ms。点一次 **−** 回到第 311 个，等待变为 0 ms。回到 312 再切换到 **CPU delta**，上半段连线保持不动，下面通往 DOM 的线变直了。图里的应用时间从首次收到文字的第 2 毫秒开始计算，所以两处都是 43 ms。
+
+![第 312 个码点到达后等待了 18 毫秒。黄色连线从应用端弯向下一次 DOM 写入。](examples/stories/aligned/explorer.png)
 
 ```sh
 node align.js examples/stories/aligned/server-writes.json examples/stories/aligned/frame.json --point 311
