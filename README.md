@@ -130,6 +130,8 @@ The [experiment](tools/loopback.js) starts a temporary HTTP server on `127.0.0.1
 
 Open the generated `comparison.svg` in the printed directory under `.local/`. Import any of its three JSON files into the viewer or use [the CLI](#check-traces-in-ci). To skip saving files, run `node tools/loopback.js --check`.
 
+Use `node tools/loopback.js --help` to see the available protocols. Each run prints its protocol, condition count and save mode. Misspelled, conflicting or repeated flags exit with code 2 before the server starts.
+
 The diagram shows one run. Browser scheduling changes the numbers. The receipt clock starts just before the request and records each visible delta as the app receives it from the parser. A gap there could originate anywhere upstream of that callback. The DOM clock measures completed appends, before physical display. Only the controlled experiment establishes which layer introduced each hold.
 
 ### Repeat with Vercel AI SDK
@@ -163,13 +165,15 @@ The first command follows 48 synthetic deltas through four conditions. Each stre
 
 ### Repeat with Anthropic Messages
 
-With the same Playwright setup, run the three conditions against a [local Messages fixture](tools/messages-fixture.js).
+With the same Playwright setup, run the [four conditions](examples/stages) against a [local Messages fixture](tools/messages-fixture.js). Omit `--stages` for the three browser recordings alone.
 
 ```sh
-node tools/loopback.js --messages
+node tools/loopback.js --messages --stages
 ```
 
-The fixture sends a synthetic thinking block, a signature and a ping before the text. Chromium checks that only the 48 scheduled text deltas reach the page. To check the HTTP probe separately, run `node tools/check-http.js`. It tests a complete stream and a response cut short by the token limit. Both commands stay on loopback and require no provider key.
+The fixture sends a synthetic thinking block, a signature and a ping before the text. Neither the server timing trace nor the page counts these events. In the server hold, one `res.write` carries 25 separate `text_delta` records. The trace has 24 visible writes and Chromium still receives all 48 deltas. Select `server-writes.json` and `server.json` together in **Compare clocks**.
+
+To check the HTTP probe separately, run `node tools/check-http.js`. It tests a complete stream and a response cut short by the token limit. Both commands stay on loopback and require no provider key.
 
 ## Is text waiting inside the app?
 

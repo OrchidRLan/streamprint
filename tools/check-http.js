@@ -35,7 +35,7 @@ const server = createServer(async (req,res) => {
   } else if (req.url.startsWith('/v1/messages')) {
     assert.equal(req.headers['anthropic-version'],'2026-10-21')
     assert.deepEqual(payload,{model:'mock',stream:true,max_tokens:1024,messages:[{role:'user',content:'PRIVATE_IN'}]})
-    await emitMessages(res,[['PRIVATE_OUT']],req.url.endsWith('?partial') ? 'max_tokens' : 'end_turn')
+    await emitMessages(res,[['PRIVATE_OUT']],{reason:req.url.endsWith('?partial') ? 'max_tokens' : 'end_turn'})
   } else if (req.url === '/malformed') {
     res.writeHead(200,{'Content-Type':'text/event-stream'})
     res.end('data: {"choices": ["PRIVATE_OUT"\r\r')

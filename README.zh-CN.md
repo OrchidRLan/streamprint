@@ -281,7 +281,9 @@ node tools/loopback.js --ai-sdk
 
 装好 SDK 后，运行 `node tools/ai-sdk/check-finish.js`。模拟模型先返回两次相同的文字，一次正常停止，一次报告达到 token 上限。两次都以 `[DONE]` 结束，只有第一次会生成录制。接着，脚本用 SDK 自带的校验器和串流代码核对 [15 种情况](tools/ai-sdk/check-finish.js)。其中 4 种可生成录制，4 种表示输出未完成，7 种字段格式有误。此项检查无需浏览器，也包含在 `--ai-sdk --check` 中。
 
-要检查 [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) 事件流，运行 `node tools/loopback.js --messages`。本地服务先发送模拟的思考块、签名和心跳。浏览器只把文本块内的 `text_delta` 写入页面。另可运行 `node tools/check-http.js`，确认达到 token 上限的截断响应不会生成有效录制。两项检查都不连接外部模型接口。
+要检查 [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) 事件流，运行 `node tools/loopback.js --messages --stages`。本地服务先发送模拟的思考块、签名和心跳，这些事件都不计入服务端的可见文字记录。在 **Server hold** 里，有一次写入包含 25 条 `text_delta`，因此服务端只写了 24 次，浏览器仍收到 48 条文字增量。另可运行 `node tools/check-http.js`，确认达到 token 上限的截断响应不会生成有效录制。两项检查都不连接外部模型接口。
+
+运行 `node tools/loopback.js --help` 查看选项。实验会打印协议、对照组数和保存方式。选项拼错、重复或相互冲突时，命令会在启动服务前以退出码 2 停止。
 
 要检查 [Responses 的重复快照](README.md#check-openai-responses-snapshots)，运行 `node tools/loopback.js --responses --stages`。本机服务依次发送 48 个合成码点，随后在四种结束事件里重复整段文字。Chromium 会检查页面最终只写入这 48 个码点。另可运行 `node tools/check-http.js`，确认遗漏增量或最终长度冲突时不会留下录制文件。
 

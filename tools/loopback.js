@@ -6,7 +6,6 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {readFile, mkdir, mkdtemp, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
 import metrics from '../shared/metrics.js'
 import {createWriteRecorder} from '../server-writes.js'
 import {compareStreams} from './loopback-print.js'
@@ -16,15 +15,34 @@ import {emitResponses} from './responses-fixture.js'
 
 const text = 'Rain falls on the river. A tram hums across. 🚋 雨'
 const frames = Array.from(text)
-const useSDK = process.argv.includes('--ai-sdk')
-const messages = process.argv.includes('--messages')
-const responses = process.argv.includes('--responses')
-const stages = process.argv.includes('--stages')
-if ([useSDK,messages,responses].filter(Boolean).length > 1) throw Error('Choose one loopback protocol at a time.')
-if (stages && (useSDK || messages)) throw Error('--stages requires Chat Completions or Responses.')
+const usage = `Usage: node tools/loopback.js [--responses | --messages | --ai-sdk] [--stages] [--check]
+Default: synthetic Chat Completions over loopback HTTP.
+--stages adds a delayed reader and records server writes (except --ai-sdk).
+--check verifies the experiment without saving recordings.`
+const args = process.argv.slice(2)
+const flags = new Set(args)
+const protocols = ['--responses','--messages','--ai-sdk']
+const allowed = [...protocols,'--stages','--check']
+if (args.length === 1 && flags.has('--help')) {
+  console.log(usage)
+  process.exit(0)
+}
+const useSDK = flags.has('--ai-sdk')
+const messages = flags.has('--messages')
+const responses = flags.has('--responses')
+const stages = flags.has('--stages')
+const check = flags.has('--check')
+// Fail before importing optional packages, starting a server or writing
+// recordings. Never fall back to Chat when a protocol name is misspelled.
+if (flags.size !== args.length || args.some(arg=>!allowed.includes(arg)) ||
+    protocols.filter(name=>flags.has(name)).length > 1 || (useSDK && stages)) {
+  console.error(usage)
+  process.exit(2)
+}
 const format = messages ? 'messages' : responses ? 'responses' : 'sse'
+const {chromium} = await import('playwright')
 const sdk = useSDK ? await import('./ai-sdk/mock.js') : null
-if (sdk && process.argv.includes('--check')) await import('./ai-sdk/check-finish.js')
+if (sdk && check) await import('./ai-sdk/check-finish.js')
 const hold = 12, release = 36, interval = 32
 const cases = stages ? stageNames : ['steady','server','ui']
 const endpoints = stages ? stageNames : ['steady','server']
@@ -49,7 +67,7 @@ async function* schedule(res, buffered) {
 async function emit(res, buffered, writer) {
   const groups = schedule(res,buffered)
   if (sdk) return sdk.emitUIMessage(res,groups)
-  if (messages) return emitMessages(res,groups)
+  if (messages) return emitMessages(res,groups,{writer})
   if (responses) return emitResponses(res,groups,{writer})
   res.writeHead(200, {'Content-Type':'text/event-stream', 'Cache-Control':'no-store'})
   res.flushHeaders()
@@ -177,10 +195,12 @@ function comparePairs(rows) {
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 try {
+  const label = useSDK ? 'AI SDK UI' : messages ? 'Messages' : responses ? 'Responses' : 'Chat Completions'
+  console.log(`Loopback · ${label} · ${cases.length} conditions · ${check ? 'check only' : 'save recordings'}`)
   const rows = await run()
   const {summary,svg} = stages ? compareStages(rows) : comparePairs(rows)
   console.table(summary)
-  if (!process.argv.includes('--check')) {
+  if (!check) {
     await mkdir('.local',{recursive:true})
     const prefix = useSDK ? 'ai-sdk' : format !== 'sse' ? format : stages ? 'stages' : 'loopback'
     const dir = await mkdtemp('.local/'+prefix+'-')

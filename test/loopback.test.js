@@ -1,11 +1,49 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
 import metrics from '../shared/metrics.js'
+import {createWriteRecorder} from '../server-writes.js'
+import {capture} from '../protocol.js'
+import {emitMessages} from '../tools/messages-fixture.js'
 import {compareStreams} from '../tools/loopback-print.js'
 
 const fixture = file => readFileSync(new URL('../examples/loopback/'+file,import.meta.url),'utf8')
 const pairs = Object.fromEntries(['steady','server','ui'].map(name => [name,JSON.parse(fixture(name+'.json'))]))
+
+test('loopback help and invalid options exit before opening a browser or importing optional packages', () => {
+  const run = args=>spawnSync(process.execPath,['tools/loopback.js',...args],{
+    cwd:new URL('../',import.meta.url),encoding:'utf8',timeout:5000
+  })
+  const help = run(['--help'])
+  assert.equal(help.status,0)
+  assert.match(help.stdout,/Usage:.*--messages.*--stages.*--check/)
+  assert.equal(help.stderr,'')
+  for (const args of [['--response','--check'],['--messages','--chek'],['--ai-sdk','--messages'],
+    ['--stages','--stages'],['--responses','--messages'],['--help','--check'],['private-input']]) {
+    const result = run(args)
+    assert.equal(result.status,2)
+    assert.equal(result.stdout,'')
+    assert.equal(result.stderr,help.stdout)
+  }
+})
+
+test('Messages records one server mark per visible write even when it contains multiple SSE deltas', async () => {
+  const chunks = []
+  const res = {
+    writeHead(){},
+    write(data){chunks.push(data)},
+    end(data){chunks.push(data)}
+  }
+  const writer = createWriteRecorder(()=>chunks.length)
+  await emitMessages(res,[['A'],['雨','🚋'],['B']],{writer})
+  const writes = writer.finish()
+  const visible = chunks.flatMap((chunk,i)=>chunk.includes('"text_delta"')?[i+1]:[])
+  assert.deepEqual(writes.events,[[visible[0],1],[visible[1],2],[visible[2],1]])
+  const received = await capture(new Response(chunks.join('')).body,'messages')
+  assert.deepEqual(received.events.map(([,count])=>count),[1,1,1,1])
+  assert.doesNotMatch(JSON.stringify({writes,received}),/PRIVATE_|雨|🚋/)
+})
 
 test('the public comparison is reproducible from three timing-only recordings', () => {
   for (const pair of Object.values(pairs)) {

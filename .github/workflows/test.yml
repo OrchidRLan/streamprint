@@ -43,8 +43,8 @@ jobs:
         run: node tools/loopback.js --stages --check
       - name: Check Responses deltas and final snapshots across all four conditions
         run: node tools/loopback.js --responses --stages --check
-      - name: Check Anthropic Messages with a synthetic local stream
-        run: node tools/loopback.js --messages --check
+      - name: Check visible Anthropic Messages writes across all four conditions
+        run: node tools/loopback.js --messages --stages --check
       - name: Check AI SDK UI message streams with a local mock model
         run: |
           npm ci --prefix tools/ai-sdk --ignore-scripts --no-audit --no-fund
