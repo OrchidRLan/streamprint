@@ -18,3 +18,24 @@ jobs:
       - run: node --test
       - run: node tools/check-http.js
       - run: node demo.js --check
+
+  viewer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Verify the tracked download against source
+        run: |
+          python3 tools/build-viewer.py --check
+          unzip dist/streamprint.zip -d "$RUNNER_TEMP/streamprint"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --only-shell chromium
+      - name: Exercise the extracted HTML in an offline browser
+        run: node tools/check-viewer.cjs "$RUNNER_TEMP/streamprint/streamprint.html"
+      - name: Exercise the source viewer in an offline browser
+        run: node tools/check-viewer.cjs

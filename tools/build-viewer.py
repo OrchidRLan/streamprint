@@ -1,0 +1,70 @@
+"""Build the single-file viewer with the Python standard library only."""
+import argparse
+import base64
+import hashlib
+import io
+from pathlib import Path
+import re
+from zipfile import ZipFile, ZipInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / "dist"
+ARCHIVE = DIST / "streamprint.zip"
+ENTRY = "streamprint.html"
+SCRIPTS = ("examples/pair.js", "metrics.js", "recorder.js", "view.js")
+
+
+def build():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    tags = re.findall(r'<script src="([^"]+)"></script>', html)
+    if tuple(tags) != SCRIPTS:
+        raise ValueError("Check the list and order of scripts before packaging")
+
+    hashes = []
+    for name in SCRIPTS:
+        source = (ROOT / name).read_text(encoding="utf-8")
+        if "</script" in source.lower():
+            raise ValueError(f"{name} contains a closing script tag")
+        digest = base64.b64encode(hashlib.sha256(source.encode()).digest()).decode()
+        hashes.append(f"'sha256-{digest}'")
+        html = html.replace(f'<script src="{name}"></script>', f"<script>{source}</script>")
+
+    # The standalone viewer needs only its inline scripts and styles.
+    policy = ("default-src 'none'; base-uri 'none'; form-action 'none'; "
+              "style-src 'unsafe-inline'; script-src " + " ".join(hashes))
+    charset = '<meta charset="utf-8">'
+    if html.count(charset) != 1:
+        raise ValueError("Missing unique charset declaration")
+    meta = f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
+    return html.replace(charset, charset + "\n" + meta).encode()
+
+
+def package(content):
+    # ZIP_STORED and fixed metadata keep bytes identical across machines.
+    out = io.BytesIO()
+    info = ZipInfo(ENTRY, date_time=(1980, 1, 1, 0, 0, 0))
+    info.create_system = 3
+    info.external_attr = 0o100644 << 16
+    with ZipFile(out, "w") as archive:
+        archive.writestr(info, content)
+    return out.getvalue()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="verify the tracked ZIP without writing files")
+    args = parser.parse_args()
+    content = build()
+    data = package(content)
+    if args.check:
+        if not ARCHIVE.is_file() or ARCHIVE.read_bytes() != data:
+            raise SystemExit("Viewer ZIP is stale. Run python3 tools/build-viewer.py")
+    else:
+        DIST.mkdir(exist_ok=True)
+        (DIST / ENTRY).write_bytes(content)
+        ARCHIVE.write_bytes(data)
+    print(f"{ARCHIVE.name}  {len(data)} bytes  SHA-256 {hashlib.sha256(data).hexdigest()}")
+
+
+if __name__ == "__main__":
+    main()

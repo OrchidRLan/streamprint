@@ -4,11 +4,15 @@
 
 Replay two streams side by side, or track a single response from app receipt to DOM update. Scrub to a pause and export a print for a bug report. The viewer runs directly from disk. The optional Node.js probe saves timing and text lengths without saving the prompt, response text, endpoint or API key.
 
+**[Download the offline viewer ↓](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip)** · [Capture a stream](#capture-your-own-http-stream) · [Measure UI delay](#is-text-waiting-inside-the-app)
+
 ![A steady blue stream and an orange stream with a one-second pause](examples/preview.png)
 
 ## Try it offline
 
-Download and unzip this repository, then open **index.html**. Press Replay. Watch the orange row at about 1.0 s. It goes quiet, then many chunks land together near 2.1 s. Both rows share a millisecond axis. Choose **Jump to gap** to pause at the start of the longest gap, then **Resume** to watch it unfold. The counters include all arrivals at the current millisecond, even if strokes overlap. Stroke heights scale with the square root of Unicode code points and are capped for legibility. When there are more chunks than horizontal pixels, the viewer keeps the largest chunk per pixel column. Metrics and SVG exports use every arrival.
+Unzip the download and open **streamprint.html** in a browser. Everything runs in that one file. You can disconnect from the network. If you cloned the repo, open **index.html** instead.
+
+Press **Replay**. Watch the orange row at about 1.0 s. It goes quiet, then many chunks land together near 2.1 s. Both rows share a millisecond axis. Choose **Jump to gap** to pause at the start of the longest gap, then **Resume** to watch it unfold. The counters include all arrivals at the current millisecond, even if strokes overlap. Stroke heights scale with the square root of Unicode code points and are capped for legibility. When there are more chunks than horizontal pixels, the viewer keeps the largest chunk per pixel column. Metrics and SVG exports use every arrival.
 
 The included recordings come from two local HTTP fixtures, one sending SSE and one sending NDJSON. Both schedule 120 chunks with 603 code points. B deliberately holds 42 chunks. This illustrates buffering, not a performance comparison between protocols or models.
 
@@ -95,9 +99,30 @@ node demo.js
 
 The HTTP check runs the CLI against a loopback server and checks that synthetic text and credentials stay out of the trace and CLI errors. The last command replaces the demo pair with a fresh loopback recording. OS scheduling affects exact timings.
 
+### Rebuild the download
+
+The [builder](tools/build-viewer.py) uses only the Python 3 standard library. It embeds the demo and viewer scripts in `dist/streamprint.html`, then writes a ZIP with that single entry. The standalone document allows its embedded scripts by hash and blocks network connections. A fixed timestamp and file permissions make the archive reproducible.
+
+```sh
+python3 tools/build-viewer.py --check  # Compare the published bytes with source
+python3 tools/build-viewer.py          # Rebuild after editing the viewer
+```
+
+When changing viewer code or demo data, commit the updated `dist/streamprint.zip` with the source. CI rejects stale downloads.
+
 ### Check the offline viewer
 
-With Playwright and Chromium available, run `node tools/check-viewer.cjs`. It exercises three viewport widths, runs the UI demo, validates downloads and replacement imports, and checks for unexpected HTTP requests. Both browser tools accept an optional `CHROMIUM_PATH`.
+Playwright is a development dependency for browser tests only. To run the same checks as CI:
+
+```sh
+npm ci --ignore-scripts
+npx playwright install --only-shell chromium
+node tools/check-viewer.cjs
+unzip -o dist/streamprint.zip -d .local/standalone
+node tools/check-viewer.cjs .local/standalone/streamprint.html
+```
+
+The tests disable networking, exercise three viewport widths, run the UI demo, validate downloads and replacement imports, and check for unexpected HTTP requests. The archive test also checks for other local file requests. Both browser tools accept an optional `CHROMIUM_PATH` to use an existing Chromium executable.
 
 ### Stress-test replay
 

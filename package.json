@@ -1,4 +1,16 @@
 {
-  "name":"streamprint-lab","private":true,"type":"module","engines":{"node":">=22"},
-  "scripts":{"test":"node --test","demo":"node demo.js","probe":"node probe.js"}
+  "name": "streamprint-lab",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node demo.js",
+    "probe": "node probe.js"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
 }

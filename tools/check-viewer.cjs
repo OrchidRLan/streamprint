@@ -4,6 +4,8 @@ const {readFile} = require('node:fs/promises')
 const {pathToFileURL} = require('node:url')
 const {resolve} = require('node:path')
 const {chromium} = require('playwright')
+const standalone = Boolean(process.argv[2])
+const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname, '../index.html')).href
 
 async function check(browser, width) {
   const page = await browser.newPage({viewport:{width, height:900}})
@@ -11,9 +13,21 @@ async function check(browser, width) {
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => {
     if (request.url().startsWith('http')) errors.push('Unexpected network request')
+    if (standalone && request.url().startsWith('file:') && request.url() !== entry)
+      errors.push('Standalone viewer requested a second file')
   })
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await page.context().setOffline(true)
   page.setDefaultTimeout(10000)
-  await page.goto(pathToFileURL(resolve(__dirname, '../index.html')).href)
+  await page.goto(entry)
+  if (standalone) {
+    assert.equal(await page.locator('script[src]').count(), 0)
+    assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'), /default-src 'none'/)
+  }
+  await page.waitForSelector('#plot0')
+  assert(await page.locator('#plot0 use').first().evaluate(el => el.getBBox().width > 0))
   const upload = (data, row=0) => page.locator('input[type=file]').nth(row).setInputFiles({
     name:'private.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data))
   })
@@ -63,7 +77,10 @@ async function check(browser, width) {
   }
   await page.click('#reset')
   await page.click('#play')
-  await page.waitForFunction(() => document.getElementById('time').valueAsNumber > 10)
+  await page.waitForFunction(() => {
+    const slider = document.getElementById('time')
+    return slider.valueAsNumber > 10 && slider.valueAsNumber < +slider.max
+  })
   await page.click('#play')
   assert.match(await page.textContent('#play'),/Resume/)
   await fits()
