@@ -2,7 +2,7 @@
 
 **Two answers finish 4 ms apart. One stops for a full second.**
 
-Replay text arrivals side by side, scrub to a pause and export a print for a bug report. The viewer runs directly from disk. The optional Node.js probe saves timing and text lengths without saving the prompt, response text, endpoint or API key.
+Replay two streams side by side, or track a single response from app receipt to DOM update. Scrub to a pause and export a print for a bug report. The viewer runs directly from disk. The optional Node.js probe saves timing and text lengths without saving the prompt, response text, endpoint or API key.
 
 ![A steady blue stream and an orange stream with a one-second pause](examples/preview.png)
 
@@ -12,7 +12,41 @@ Download and unzip this repository, then open **index.html**. Press Replay. Watc
 
 The included recordings come from two local HTTP fixtures, one sending SSE and one sending NDJSON. Both schedule 120 chunks with 603 code points. B deliberately holds 42 chunks. This illustrates buffering, not a performance comparison between protocols or models.
 
-## Capture your own stream
+## Is text waiting inside the app?
+
+Choose **Run UI demo**. Your browser generates one code point about every 30 ms and writes to the second row in batches of 12. The inputs are synthetic. The app measures the actual timing in this tab. **Jump to peak** takes you to the largest backlog. **Save pair** downloads both tracks as one JSON file. Either Import button accepts it.
+
+To trace your own append-only UI, load [recorder.js](recorder.js) as a classic script before your app. Start one recorder before each request. Call `receive` as each visible text delta reaches your application. Call `commit` immediately after the corresponding text has been appended to the DOM. Example with your existing stream of strings and an output element:
+
+```js
+async function traceReply(getTextStream, output) {
+  const trace = createStreamprint()
+  let batch = ''
+  function flush() {
+    if (!batch) return
+    output.append(batch)
+    trace.commit(batch)
+    batch = ''
+  }
+  for await (const delta of getTextStream()) {
+    trace.receive(delta)
+    batch += delta
+    if (batch.length >= 12) flush()
+  }
+  flush()
+  return JSON.stringify(trace.finish())
+}
+```
+
+Keep your app's own batching policy when instrumenting it. A framework state setter can run before the DOM changes. Record the actual append in that case. This measurement ends at DOM mutation and excludes any subsequent wait for a screen refresh.
+
+**How to read the result.** In [this tiny example](examples/paired.json), five code points have arrived by 160 ms. Four are committed at 200 ms. The remaining one waits until 280 ms, a delay of 120 ms from its receipt. The sixth arrives at 240 ms and waits just 40 ms. The peak backlog is five. The 95th percentile is 120 ms.
+
+- The viewer pairs code points in order using their cumulative offsets across batches. Each code point has equal weight in the nearest-rank p95. Matching uses memory proportional to the number of events.
+- The backlog counts received but uncommitted code points after all events at a millisecond. Independent A/B imports never trigger these calculations.
+- Use unchanged text in order on both tracks. Keep Unicode code points intact. The recorder retains lengths and timestamps only, so it can reject mismatched totals and commits before receipt, but cannot verify text identity or detect equal-length edits. Rewritten Markdown, replaced text and streaming corrections need instrumentation before those transformations.
+
+## Capture your own HTTP stream
 
 Use Node.js 22 or later. No npm packages are required. With Ollama already serving a model locally, substitute its installed name below.
 
@@ -38,7 +72,7 @@ Remote endpoints require HTTPS. Only set `STREAMPRINT_KEY` for a trusted remote 
 {"version":1,"events":[[220,3],[251,1],[1010,4]]}
 ```
 
-Each pair contains milliseconds since the request began and the number of Unicode code points in a nonempty visible text delta. The example waits 220 ms for text, then has a maximum gap of 759 ms. One chunk has no measurable gap. Simultaneous events are valid. The viewer accepts files up to 2 MB and 50,000 events.
+Each pair contains milliseconds since the request began and the number of Unicode code points in a nonempty visible text delta. The example waits 220 ms for text, then has a maximum gap of 759 ms. One chunk has no measurable gap. Simultaneous events are valid. The viewer accepts single traces up to 2 MB, paired files up to 4 MB and up to 50,000 events per track.
 
 The probe timestamps each decoded block at the client. Events completed in the same block share one timestamp, so a large batch does not gain artificial gaps from parsing each record. It excludes thinking, tool calls and the wait after the last text. It cannot isolate model compute, network buffering, or browser painting. Chunks are not tokens. Timing and lengths can still reveal patterns. Review traces before sharing.
 
@@ -61,9 +95,13 @@ node demo.js
 
 The HTTP check runs the CLI against a loopback server and checks that synthetic text and credentials stay out of the trace and CLI errors. The last command replaces the demo pair with a fresh loopback recording. OS scheduling affects exact timings.
 
+### Check the offline viewer
+
+With Playwright and Chromium available, run `node tools/check-viewer.cjs`. It exercises three viewport widths, runs the UI demo, validates downloads and replacement imports, and checks for unexpected HTTP requests. Both browser tools accept an optional `CHROMIUM_PATH`.
+
 ### Stress-test replay
 
-The optional [browser benchmark](tools/replay-bench.cjs) needs Playwright and Chromium. With those available, run `node tools/replay-bench.cjs` (set `CHROMIUM_PATH` to use a custom executable). It imports two synthetic 50,000-event traces, warms up for five frames, then scrubs for 60 frames. It reports the input handler time and the interval between animation frame callbacks. Compare the same browser, machine and display settings across revisions. Handler time alone misses SVG rasterization costs.
+Run the optional [browser benchmark](tools/replay-bench.cjs) with `node tools/replay-bench.cjs`. It imports two synthetic 50,000-event traces, warms up for five frames, then scrubs for 60 frames. It reports the input handler time and the interval between animation frame callbacks. Compare the same browser, machine and display settings across revisions. Handler time alone misses SVG rasterization costs.
 
 ## Motivation
 

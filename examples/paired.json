@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "kind": "receipt-commit",
+  "received": [[100, 2], [160, 3], [240, 1]],
+  "committed": [[200, 4], [280, 2]]
+}

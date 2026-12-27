@@ -1,0 +1,82 @@
+// Run with Playwright and Chromium installed. The viewer loads from file://.
+const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
+const {pathToFileURL} = require('node:url')
+const {resolve} = require('node:path')
+const {chromium} = require('playwright')
+
+async function check(browser, width) {
+  const page = await browser.newPage({viewport:{width, height:900}})
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('request', request => {
+    if (request.url().startsWith('http')) errors.push('Unexpected network request')
+  })
+  page.setDefaultTimeout(10000)
+  await page.goto(pathToFileURL(resolve(__dirname, '../index.html')).href)
+  const upload = (data, row=0) => page.locator('input[type=file]').nth(row).setInputFiles({
+    name:'private.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data))
+  })
+  async function download(selector) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click(selector)])
+    return readFile(await file.path(), 'utf8')
+  }
+  const fits = async () => assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await fits()
+  await page.click('#run')
+  await page.waitForSelector('#experiment')
+  await page.waitForSelector('#paired')
+  await fits()
+  assert.equal(await page.textContent('#incoming'),await page.textContent('#written'))
+  const data = JSON.parse(await download('#json'))
+  assert.equal(data.kind,'receipt-commit')
+  assert(data.received.length > data.committed.length)
+  assert.equal(data.received.length, Array.from(await page.textContent('#written')).length)
+  assert(data.committed.every(([,n]) => n <= 12))
+  console.log(width, await page.textContent('#summary'), await page.textContent('#queue'))
+
+  const fixture = {version:1,kind:'receipt-commit',received:[[10,2],[50,4]],committed:[[90,6]]}
+  await upload({...fixture,extra:'private'},1)
+  await page.waitForFunction(() => document.getElementById('summary').textContent.includes('80 ms'))
+  await page.click('#peak')
+  assert.equal(await page.inputValue('#time'),'50')
+  assert.match(await page.textContent('#queue'),/^6 code points waiting/)
+  assert.deepEqual(JSON.parse(await download('#json')),fixture)
+  const svg = await download('#save')
+  assert.match(svg,/p95 80 ms/)
+  assert(!svg.includes('private'))
+  assert(await page.evaluate(value => !new DOMParser().parseFromString(value,'image/svg+xml').querySelector('parsererror'),svg))
+
+  await upload({...fixture,committed:[[10,6]]})
+  await page.waitForSelector('#error:not(:empty)')
+  assert.deepEqual(JSON.parse(await download('#json')),fixture)
+  await upload({version:1,events:[[100,1],[100,2],[150,3]]})
+  await page.waitForSelector('#paired',{state:'hidden'})
+  assert(!await page.isVisible('#peak'))
+  assert(!await page.isVisible('#json'))
+  if (width === 1280) {
+    const largest = Array(50000).fill([86400000,10000000])
+    await upload({...fixture,received:largest,committed:largest})
+    await page.waitForSelector('#paired')
+    assert(!await page.isVisible('#peak'))
+    assert.equal(JSON.parse(await download('#json')).committed.length,50000)
+  }
+  await page.click('#reset')
+  await page.click('#play')
+  await page.waitForFunction(() => document.getElementById('time').valueAsNumber > 10)
+  await page.click('#play')
+  assert.match(await page.textContent('#play'),/Resume/)
+  await fits()
+  assert.deepEqual(errors,[])
+  await page.close()
+}
+
+async function main() {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+  try {
+    for (const width of [1280,390,320]) await check(browser,width)
+  } finally {
+    await browser.close()
+  }
+}
+main().catch(error => {console.error(error);process.exitCode=1})
