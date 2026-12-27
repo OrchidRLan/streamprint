@@ -20,6 +20,8 @@ Replay two streams side by side, or track a single response from app receipt to 
 
 Unzip the download and open **streamprint.html** in a browser. Everything runs in that one file. You can disconnect from the network. If you cloned the repo, open **index.html** instead.
 
+**Try Compare clocks.** Follow one code point from server write to app receipt to DOM write in [four recorded experiments](examples/stages#try-the-clock-comparison). Start at position 13 and switch from **Reader hold** to **UI hold**. The long pause moves from before receipt to after it. Use **−** and **+** to step through text that arrived in the same millisecond.
+
 Open the **HTTP pair** menu and select **CPU model**. The replay starts paused at 50 ms. **Per frame** has written 332 of the 358 code points received. Select **Per delta** to see all 358 written at that same instant. **Resume** plays the recording at 0.05× speed by default. The timestamps always show measured milliseconds. The download includes just the timings and lengths from this experiment, with no model weights or generated text.
 
 For a different comparison, select **CPU trials**. The clock opens at 14 ms. Trial **01** has just written its first batch. Choose **05** to see 198 code points still waiting at that same instant. Both runs had a 15 ms p95 wait. [Explore the 12 measurements](examples/stories#compare-the-trials-in-the-viewer).

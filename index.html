@@ -210,9 +210,99 @@ html:has(#posterDialog[open]){overflow:hidden}
 }
 @media(forced-colors:active){#trialGrid input:checked+span{outline:2px solid Highlight;text-decoration:underline}}
 @media(max-width:600px){#trialLegend{flex-direction:column}}
+#compare{background:#101827;color:white;border-color:#101827}
+#compare span{color:#deff63}
+#compare:hover{color:#deff63}
+html:has(#clocks[open]){overflow:hidden}
+#clocks{
+  width:min(824px,96vw);max-width:96vw;max-height:96vh;max-height:96dvh;overscroll-behavior:contain;
+  background:#101827;color:#f6f3e9;border:0;padding:22px 30px 26px;border-radius:12px;
+  font-variant-numeric:tabular-nums;color-scheme:dark
+}
+#clocks::backdrop{background:rgba(7,13,24,.74)}
+#clocks button{min-width:44px;min-height:44px;border-color:#64738a}
+#clocks button:hover{background:#253447}
+#clocks button:focus-visible,#clockPoint:focus-visible,#clockModes input:focus-visible+span{outline:3px solid #deff63;outline-offset:2px}
+.clocks-head,#clockScrub,#clockFoot{display:flex;align-items:center;gap:12px}
+.clocks-head h2{margin:0 auto 0 0;font-size:32px;letter-spacing:-.045em}
+.clocks-head>span{color:#b8c7d5}
+#clocksClose,#clockScrub button{padding:0;font-size:22px;line-height:1}
+#clockModes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0 12px}
+#clockModes label{position:relative}
+#clockModes input{position:absolute;opacity:0;inset:0;width:100%;height:100%;z-index:1;margin:0;cursor:pointer}
+#clockModes span{display:grid;place-items:center;min-height:44px;font:13px ui-monospace,monospace;border:1px solid #64738a;border-radius:7px}
+#clockModes input:hover+span{border-color:white}
+#clockModes input:checked+span{color:#101827;background:#deff63;border-color:#deff63;font-weight:bold}
+#clocks p{margin:0;color:#c6d4e2;font-size:14px;line-height:1.42}
+#stageValues{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0 5px;border-top:1px solid #43516a;padding:16px 0 0;color:#b8c7d5;font:13px ui-monospace,monospace}
+#stageValues b{display:block;color:#f6f3e9;font:bold 26px/1.4 Arial,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#stageValues #stageShift{color:#77b6ff}
+#stageValues #stageWait{color:#ff9669}
+#clockFlow{height:clamp(140px,24vh,220px);cursor:default;overflow:visible}
+#clockPoint{height:44px;min-width:44px;accent-color:#deff63;cursor:pointer}
+#clockScrub{margin:10px 0 14px}
+#clockScrub label{font:13px ui-monospace,monospace;min-width:21ch}
+#positionLabel{color:#deff63}
+#clockFoot{border-top:1px solid #43516a;padding-top:14px}
+#saveAlignment{white-space:nowrap;color:#deff63;flex-shrink:0}
+#clockScrub button[aria-disabled=true]{opacity:.55;cursor:default}
+@media(max-width:700px),(max-height:690px){
+  #clocks{padding:12px 16px 16px}
+  .clocks-head h2{font-size:25px}
+  #clockModes{gap:6px;margin:10px 0}
+  #clockModes span{font-size:12px}
+  #clocks p{font-size:13px}
+  #stageValues{font-size:11px;margin:10px 0 4px;padding-top:10px}
+  #stageValues b{font-size:21px}
+  #clockFlow{height:144px}
+  #clockScrub{gap:7px;margin:5px 0 10px}
+  #clockScrub label{font-size:12px}
+  #clockFoot{padding-top:10px}
+}
+@media(max-width:650px){.clocks-head>span{display:none}}
+@media(max-width:530px){
+  .clocks-head{gap:6px}
+  .clocks-head h2{font-size:23px}
+  #saveAlignment{padding-inline:10px}
+  #saveAlignment span{display:none}
+  #clockModes,#stageValues{grid-template-columns:repeat(2,1fr)}
+  #stageValues{gap:5px 10px}
+  #stageStory{min-height:2.84em}
+  #clockScrub{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 8px}
+  #clockPoint{margin:0;width:100%}
+  #clockScrub label{grid-column:1/-1;text-align:center}
+}
+@media(max-width:360px),(max-width:530px) and (max-height:670px){
+  #compare{font-size:11px;padding-inline:10px}
+  #clocks{padding:8px 12px 12px}
+  .clocks-head h2{font-size:20px}
+  #clockModes{margin:6px 0;gap:5px}
+  #clockFlow{height:116px}
+  #clocks p{font-size:12px}
+  #stageValues{margin:6px 0 0;padding-top:6px}
+  #stageValues b{font-size:18px}
+  #clockScrub{margin:0 0 4px}
+  #clockFoot{padding-top:5px}
+}
+@media(min-width:531px) and (max-height:510px){
+  #clocks[open]{display:grid;grid-template-columns:max(205px,34%) minmax(0,1fr);padding:6px 12px;gap:3px 10px}
+  .clocks-head,#clockModes,#stageStory,#clockScrub,#clockFoot{grid-column:1/-1}
+  .clocks-head h2{font-size:21px}
+  #clockModes,#clockScrub,#stageValues{margin:0}
+  #clocks p{font-size:12px}
+  #stageValues{grid-template-columns:1fr 1fr;gap:5px;align-content:center;border:0;padding:0;font-size:11px}
+  #stageValues b{font-size:17px}
+  #clockFlow{min-width:0;height:clamp(100px,32vh,145px)}
+  #clockFoot{padding:0;border:0}
+  #clocks #clocksGuide{font-size:11px}
+}
+@media(forced-colors:active){
+  #clockModes input:checked+span{outline:2px solid Highlight;text-decoration:underline}
+  #clockFlow{forced-color-adjust:none;background:#101827}
+}
 </style>
 <main>
-<header><b>▥ Streamprint</b><span>01 / STREAM TIMING LAB</span></header>
+<header><b>▥ Streamprint</b><button id="compare" aria-haspopup="dialog" aria-controls="clocks"><span aria-hidden="true">⇄ </span>Compare clocks</button></header>
 <h1>Where did it stall?</h1>
 <p id="summary" aria-live="polite"></p>
 <div class="bar"><button id="play">▶ Replay</button><input id="time" type="range" min="0" aria-label="Playback position in milliseconds" aria-describedby="timelineHint"><output id="clock" aria-live="off"></output>
@@ -309,5 +399,37 @@ html:has(#posterDialog[open]){overflow:hidden}
     </div>
   </div>
 </dialog>
-<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="examples/stories/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/study.js"></script><script src="shared/report.js"></script><script src="shared/print.js"></script><script src="recorder.js"></script><script src="view.js"></script>
+<dialog id="clocks" aria-labelledby="clocksTitle" aria-describedby="clocksGuide">
+  <div class="clocks-head">
+    <h2 id="clocksTitle">Compare clocks</h2>
+    <span class="mono">Local SSE · 4 recordings</span>
+    <button id="saveAlignment" aria-label="Save alignment SVG">↓ <span>Save shift </span>SVG</button>
+    <button id="clocksClose" aria-label="Close clock comparison" autofocus>×</button>
+  </div>
+  <div id="clockModes" role="radiogroup" aria-label="Where the stream paused">
+    <label><input type="radio" name="stage" value="steady"><span>Steady</span></label>
+    <label><input type="radio" name="stage" value="server"><span>Server hold</span></label>
+    <label><input type="radio" name="stage" value="reader" checked><span>Reader hold</span></label>
+    <label><input type="radio" name="stage" value="ui"><span>UI hold</span></label>
+  </div>
+  <p id="stageStory"></p>
+  <div id="stageValues">
+    <div>Server elapsed<b id="serverElapsed"></b></div>
+    <div>App elapsed<b id="appElapsed"></b></div>
+    <div>Receipt shift<b id="stageShift"></b></div>
+    <div>UI wait<b id="stageWait"></b></div>
+  </div>
+  <svg id="clockFlow" role="img"></svg>
+  <div id="clockScrub">
+    <label for="clockPoint">Code point <b id="positionLabel"></b></label>
+    <button id="prevPoint" aria-label="Previous code point">−</button>
+    <input type="range" id="clockPoint" min="1" max="48" value="13" aria-label="Code point" aria-describedby="clocksGuide">
+    <button id="nextPoint" aria-label="Next code point">+</button>
+  </div>
+  <div id="clockFoot">
+    <p id="clocksGuide">Each clock starts at first text. Shift = app elapsed − server elapsed. UI wait = receipt to DOM write.</p>
+  </div>
+  <span id="clockAnnouncement" class="sr-only" role="status"></span>
+</dialog>
+<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="examples/stories/samples.js"></script><script src="examples/stages/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/study.js"></script><script src="shared/report.js"></script><script src="shared/print.js"></script><script src="shared/align.js"></script><script src="shared/alignment-print.js"></script><script src="recorder.js"></script><script src="view.js"></script><script src="clocks.js"></script>
 </html>

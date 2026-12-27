@@ -13,6 +13,16 @@ Read down a column to compare the longest intervals between consecutive events. 
 | Reader hold | [35 ms](reader-writes.json) | [837 ms](reader.json) | 837 ms | 0 ms |
 | UI hold | [35 ms](ui-writes.json) | [35 ms](ui.json) | 848 ms | 747 ms |
 
+## Try the clock comparison
+
+Open the [offline viewer](../../README.md#try-it-offline) and click **Compare clocks**. The first view selects code point 13 in **Reader hold**. The highlighted line follows one position in the text through three measurements. The top row starts at the first server write. The bottom two rows share a browser clock starting at the first app receipt.
+
+![Reader hold at code point 13. A highlighted curve connects 410 ms on the server clock to 1,212 ms on the browser clock. The app writes immediately.](explorer.png)
+
+Switch to **UI hold** without moving the slider. The line now stretches between app receipt and DOM write. Switch back to **Reader hold** and step from 13 to 36. Those 24 code points reached the app in the same millisecond. The server elapsed time changes at every step.
+
+Use the slider, arrow keys or **−** and **+** to move by text position. **SVG** exports the [shift and UI wait chart](#compare-two-clocks) for the selected recording and position. Escape closes the comparison and leaves playback paused at the original time. This view uses the four built-in recordings. The [CLI](#align-your-own-recordings) can also compare your own files.
+
 ## Follow the 13th code point
 
 In the **reader hold**, the app received the 12th code point at 411 ms. It received the 13th at 1,248 ms, along with 23 more in the same millisecond. The app wrote them all immediately. Meanwhile the server had issued 48 individual writes, with at most 35 ms between them.

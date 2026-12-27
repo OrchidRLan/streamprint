@@ -653,7 +653,7 @@ $('run').onclick = async () => {
   $('run').setAttribute('aria-disabled','true')
   revision++
   stop()
-  const controls = ['play', 'time', 'save', 'recording'].map($)
+  const controls = ['play', 'time', 'save', 'recording', 'compare'].map($)
   controls.forEach(el => el.disabled = true)
   $('paired').hidden = true
   $('diagnosis').hidden = true

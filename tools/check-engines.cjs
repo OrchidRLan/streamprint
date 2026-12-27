@@ -7,6 +7,7 @@ const {webkit,firefox} = require('playwright')
 const {checkPosterPng} = require('./check-png.cjs')
 const {checkReport} = require('./check-report.cjs')
 const {checkStudy} = require('./check-study.cjs')
+const {checkClocks} = require('./check-clocks.cjs')
 
 const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname,'../index.html')).href
@@ -33,6 +34,7 @@ async function check(browser,touch) {
   const fits = async ()=>assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth))
   try {
     await page.goto(entry)
+    await checkClocks(page,touch)
     await checkStudy(page,touch)
     await page.selectOption('#recording','stories')
     await fits()

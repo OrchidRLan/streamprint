@@ -8,6 +8,7 @@ const {chromium} = require('playwright')
 const {checkPosterPng} = require('./check-png.cjs')
 const {checkReport,checkFirstWrite} = require('./check-report.cjs')
 const {checkStudy} = require('./check-study.cjs')
+const {checkClocks} = require('./check-clocks.cjs')
 const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname, '../index.html')).href
 
@@ -59,6 +60,7 @@ async function check(browser, width) {
   await fits()
   assert(!await page.isVisible('#poster'))
   assert(!await page.isVisible('#diagnosis'))
+  await checkClocks(page,touch)
   for (const mode of ['steady','server','ui']) {
     await page.selectOption('#recording',mode)
     await fits()

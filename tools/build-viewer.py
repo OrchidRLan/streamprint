@@ -12,10 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 ARCHIVE = DIST / "streamprint.zip"
 ENTRY = "streamprint.html"
-SAMPLES = {"loopback": ("steady", "server", "ui"), "stories": ("immediate", "frame")}
+SAMPLES = {"loopback": ("steady", "server", "ui"), "stories": ("immediate", "frame"),
+           "stages": tuple(mode+suffix for mode in ("steady", "server", "reader", "ui")
+                           for suffix in ("", "-writes"))}
 SCRIPTS = ("examples/pair.js", *(f"examples/{name}/samples.js" for name in SAMPLES),
            "shared/metrics.js", "shared/study.js", "shared/report.js", "shared/print.js",
-           "recorder.js", "view.js")
+           "shared/align.js", "shared/alignment-print.js", "recorder.js", "view.js", "clocks.js")
 
 
 def compact_trials(directory, reference):
