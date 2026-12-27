@@ -161,6 +161,10 @@ node tools/stories/run.js --repeat 12
 
 对于以 `/v1/messages` 或 `/v1/messages/` 结尾的路径，探针使用单独的 `STREAMPRINT_MESSAGES_KEY` 作为 `x-api-key`，请求上限为 1,024 个输出 token。其他远程路径使用 `STREAMPRINT_KEY`。两种密钥都不会发给 `localhost`、`127.0.0.1` 或 `[::1]`。
 
+**看到结束标记时，回答也可能已被截断。** 即使最后一条事件是 `[DONE]` 或 `done: true`，只要 [Chat Completions](https://developers.openai.com/api/docs/guides/streaming-responses#chat-completions) 的第 0 个选项或 [Ollama](https://github.com/ollama/ollama/blob/main/llm/server.go#L250-L267) 明确报告 `length`，探针都会以退出码 1 结束，标准输出为空。Chat Completions 返回 `content_filter` 也会失败。请先确认探针运行成功，再导入 JSON。可用 `node tools/check-http.js` 在本机核验这些情况。
+
+部分兼容服务只发送文字增量和 `[DONE]`，既没有声明 `chat.completion.chunk`，也没有给出 `finish_reason` 字段。探针接受这种简化格式，但无法核实停止原因。详见[各协议的结束条件](README.md#reader-behavior)。
+
 ### 在本地复现实验
 
 下面的命令需要联网安装开发依赖。实验用本机回环地址传输合成内容，不需要模型密钥。

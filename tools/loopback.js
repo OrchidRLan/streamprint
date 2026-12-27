@@ -44,9 +44,9 @@ async function emit(res, buffered) {
   res.flushHeaders()
   for await (const group of groups) {
     res.write(group.map(content =>
-      'data: '+JSON.stringify({choices:[{index:0,delta:{content}}]})+'\n\n').join(''))
+      'data: '+JSON.stringify({object:'chat.completion.chunk',choices:[{index:0,delta:{content},finish_reason:null}]})+'\n\n').join(''))
   }
-  res.end('data: [DONE]\n\n')
+  res.end('data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
 }
 
 const server = createServer((req,res) => {

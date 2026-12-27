@@ -19,10 +19,63 @@ function parseRecord(raw) {
 function choiceZero(choices) {
   if (choices == null) return
   if (!Array.isArray(choices)) throw Error('Malformed stream data')
-  const zero = choices.find(item => item?.index === 0)
-  if (zero) return zero
-  // Some compatible servers omit index on the single-choice path.
-  if (choices.length === 1 && choices[0]?.index === undefined) return choices[0]
+  let zero
+  for (const choice of choices) {
+    if (!choice || typeof choice !== 'object' || Array.isArray(choice))
+      throw Error('Malformed Chat Completions choice')
+    // Compact compatible servers may omit the index on a single choice.
+    if (choices.length === 1 && choice.index === undefined) return choice
+    if (!Number.isSafeInteger(choice.index) || choice.index < 0)
+      throw Error('Malformed Chat Completions index')
+    if (choice.index !== 0) continue
+    if (zero) throw Error('Duplicate Chat Completions choice zero')
+    zero = choice
+  }
+  return zero
+}
+
+// The choice ends before the SSE stream. Usage and other choices may still
+// arrive before [DONE]. An explicit cutoff invalidates all provisional text.
+function chatReader() {
+  let expectsReason = false, finish
+  return {
+    text(obj) {
+      if (obj.object === 'chat.completion.chunk') expectsReason = true
+      const choice = choiceZero(obj.choices)
+      if (!choice) return
+      if (Object.hasOwn(choice,'finish_reason')) expectsReason = true
+      const {delta,finish_reason:reason} = choice
+      if (reason === 'length') throw Error('Chat Completions output reached the token limit')
+      if (reason === 'content_filter') throw Error('Chat Completions output was filtered')
+      if (reason != null && !['stop','tool_calls','function_call'].includes(reason))
+        throw Error('Unsupported Chat Completions finish reason')
+      if (delta != null && (typeof delta !== 'object' || Array.isArray(delta)))
+        throw Error('Malformed Chat Completions delta')
+      const text = delta?.content
+      if (text != null && typeof text !== 'string') throw Error('Malformed Chat Completions text')
+      if (finish && (text || (reason && reason !== finish)))
+        throw Error('Unexpected Chat Completions data after choice finish')
+      if (reason) finish = reason
+      return text
+    },
+    end() {
+      // Some compact SSE fixtures supply just choices[].delta and [DONE].
+      if (expectsReason && !finish) throw Error('Missing Chat Completions finish reason')
+    }
+  }
+}
+
+function ollamaText(obj) {
+  const {message,done,done_reason:reason} = obj
+  if (reason === 'length') throw Error('Ollama output reached the token limit')
+  if (reason != null && (reason !== 'stop' || done !== true))
+    throw Error('Unexpected Ollama completion reason')
+  if (done !== undefined && typeof done !== 'boolean') throw Error('Malformed Ollama completion')
+  if (message != null && (typeof message !== 'object' || Array.isArray(message)))
+    throw Error('Malformed Ollama message')
+  const text = message?.content ?? obj.response
+  if (text != null && typeof text !== 'string') throw Error('Malformed Ollama text')
+  return text
 }
 
 // Responses uses the same SSE framing as Chat Completions but has different
@@ -169,8 +222,9 @@ export async function captureUIMessage(response, start = performance.now(), onTe
 export async function capture(body, format, start = performance.now(), onText) {
   if (!body) throw Error('Missing stream body')
   const readEvent = format === 'responses' ? responseEvent : format === 'messages' ? messagesReader() : null
+  const chat = format === 'sse' ? chatReader() : null
   const uiParts = format === 'ai-sdk' ? new Set() : null
-  const sse = format === 'sse' || !!readEvent || !!uiParts
+  const sse = !!(chat || readEvent || uiParts)
   if (!sse && format !== 'ndjson') throw Error('Unsupported stream format')
   const events = []
   let observed = 0
@@ -178,7 +232,8 @@ export async function capture(body, format, start = performance.now(), onText) {
   let eventType = ''
 
   function record(raw) {
-    if ((format === 'sse' || uiParts) && raw.trim() === '[DONE]') {
+    if ((chat || uiParts) && raw.trim() === '[DONE]') {
+      chat?.end()
       if (uiParts?.size) throw Error('Unclosed UI text part')
       done = true
       return
@@ -191,10 +246,10 @@ export async function capture(body, format, start = performance.now(), onText) {
       const event = readEvent(obj, eventType)
       text = event.text
       done = event.done === true
-    } else if (sse) {
-      text = choiceZero(obj.choices)?.delta?.content
+    } else if (chat) {
+      text = chat.text(obj)
     } else {
-      text = obj.message?.content ?? obj.response
+      text = ollamaText(obj)
       done = obj.done === true
     }
     if (typeof text === 'string' && text.length) {

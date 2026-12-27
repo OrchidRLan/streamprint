@@ -15,10 +15,14 @@ const server = createServer(async (req,res) => {
   assert.equal(req.headers.authorization, undefined)
   assert.equal(req.headers['x-api-key'], undefined)
   assert.equal(payload.stream,true)
-  if (req.url === '/api/generate') {
-    assert.equal(payload.prompt, 'PRIVATE_IN')
+  if (req.url.startsWith('/api/generate') || req.url.startsWith('/api/chat')) {
+    const chat = req.url.startsWith('/api/chat')
+    if (chat) assert.deepEqual(payload.messages,[{role:'user',content:'PRIVATE_IN'}])
+    else assert.equal(payload.prompt, 'PRIVATE_IN')
     res.writeHead(200,{'Content-Type':'Application/X-Ndjson'})
-    res.end('{"response":"PRIVATE_OUT","done":true}')
+    res.write(chat ? '{"message":{"content":"PRIVATE_OUT"},"done":false}\n'
+      : '{"response":"PRIVATE_OUT","done":false}\n')
+    res.end(JSON.stringify({done:true,done_reason:req.url.endsWith('?partial') ? 'length' : 'stop'}))
   } else if (req.url.startsWith('/v1/responses')) {
     assert.deepEqual(payload,{model:'mock',stream:true,input:'PRIVATE_IN',store:false})
     res.writeHead(200,{'Content-Type':'text/event-stream'})
@@ -39,7 +43,11 @@ const server = createServer(async (req,res) => {
   } else {
     assert.deepEqual(payload.messages,[{role:'user',content:'PRIVATE_IN'}])
     res.writeHead(200,{'Content-Type':'Text/Event-Stream; Charset=utf-8'})
-    const data = 'data: {"choices":[{"index":1,"delta":{"content":"PRIVATE_OUT"}},{"index":0,"delta":{"content":"蓝🌨"}}]}\r\rdata:[DONE]\r\r'
+    const reason = req.url.endsWith('?partial') ? 'length' : req.url.endsWith('?filtered') ? 'content_filter'
+      : req.url.endsWith('?unknown') ? 'PRIVATE_REASON' : 'stop'
+    const data = 'data: {"object":"chat.completion.chunk","choices":[{"index":1,"delta":{"content":"PRIVATE_OUT"}},{"index":0,"delta":{"content":"蓝🌨"},"finish_reason":null}]}\r\r'+
+      'data: '+JSON.stringify({choices:[{index:0,delta:{},finish_reason:reason}]})+'\r\r'+
+      'data: {"choices":[],"usage":{"completion_tokens":2}}\r\rdata:[DONE]\r\r'
     for (const b of Buffer.from(data)) res.write(Buffer.of(b))
     res.end()
   }
@@ -53,7 +61,7 @@ const probe = path => run(process.execPath, [cli, 'http://127.0.0.1:'+server.add
   env: {STREAMPRINT_KEY:'PRIVATE_KEY',STREAMPRINT_MESSAGES_KEY:'PRIVATE_MESSAGES_KEY',STREAMPRINT_PROMPT:'PRIVATE_IN'}
 })
 try {
-  for (const [path,n] of [['/api/generate',11],['/v1/chat/completions',2],['/v1/responses',11],['/v1/messages',11]]) {
+  for (const [path,n] of [['/api/generate',11],['/api/chat',11],['/v1/chat/completions',2],['/v1/responses',11],['/v1/messages',11]]) {
     const {stdout,stderr} = await probe(path)
     assert.equal(stderr,'')
     assert(!stdout.includes('PRIVATE'))
@@ -69,6 +77,16 @@ try {
     console.log(path,'probe → report PASS')
   }
   await assert.rejects(probe('/malformed'),{stdout:'',stderr:'Malformed stream data\n',code:1})
+  for (const endpoint of ['/api/chat','/api/generate']) {
+    await assert.rejects(probe(endpoint+'?partial'),
+      {stdout:'',stderr:'Ollama output reached the token limit\n',code:1})
+  }
+  await assert.rejects(probe('/v1/chat/completions?partial'),
+    {stdout:'',stderr:'Chat Completions output reached the token limit\n',code:1})
+  await assert.rejects(probe('/v1/chat/completions?filtered'),
+    {stdout:'',stderr:'Chat Completions output was filtered\n',code:1})
+  await assert.rejects(probe('/v1/chat/completions?unknown'),
+    {stdout:'',stderr:'Unsupported Chat Completions finish reason\n',code:1})
   await assert.rejects(probe('/v1/responses?partial'),
     {stdout:'',stderr:'Upstream did not complete the response\n',code:1})
   await assert.rejects(probe('/v1/messages?partial'),
