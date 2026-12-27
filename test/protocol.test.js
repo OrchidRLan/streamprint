@@ -145,3 +145,76 @@ test('an observer failure aborts capture instead of returning a partial trace', 
   await assert.rejects(capture(body, 'sse', undefined, () => { throw Error('Render failed') }),
     {message:'Render failed'})
 })
+
+const outputDelta = 'event: response.output_text.delta\r\ndata: {"type":"response.output_text.delta","delta":"雨🌈"}\r\n\r\n'
+const completed = 'data: {"type":"response.completed","response":{"status":"completed","error":null}}\n\n'
+
+test('Responses accepts named events and data-only records across every UTF-8 byte boundary', async () => {
+  const bytes = new TextEncoder().encode(outputDelta + completed)
+  for (let i = 1; i < bytes.length; i++) {
+    const result = await capture(stream(bytes.slice(0,i),bytes.slice(i)), 'responses')
+    assert.deepEqual(sizes(result),[2])
+  }
+})
+
+test('Responses counts only output text deltas, across multiple parts, in arrival order', async () => {
+  const data = [
+    {type:'response.created',response:{status:'in_progress'}},
+    {type:'response.reasoning_summary_text.delta',delta:'secret'},
+    {type:'response.function_call_arguments.delta',delta:'secret'},
+    {type:'response.output_text.delta',content_index:0,delta:'abc'},
+    {type:'response.output_text.done',content_index:0,text:'abc'},
+    {type:'response.content_part.done',part:{text:'abc'}},
+    {type:'response.output_item.done',item:{content:[{text:'abc'}]}},
+    {type:'response.refusal.delta',delta:'secret'},
+    {type:'response.output_text.delta',content_index:1,delta:''},
+    {type:'response.output_text.delta',content_index:1,delta:'🌨'},
+    {type:'response.completed',response:{status:'completed',output:[{content:[{text:'abc🌨'}]}]}}
+  ].map(obj => 'data: '+JSON.stringify(obj)+'\r\r').join('')
+  const seen = []
+  const trace = await capture(stream(data), 'responses', undefined, text => seen.push(text))
+  assert.deepEqual(seen,['abc','🌨'])
+  assert.deepEqual(sizes(trace),[3,1])
+  assert.equal(trace.events[0][0],trace.events[1][0])
+  assert(!/secret|abc|🌨/.test(JSON.stringify(trace)))
+})
+
+test('Responses rejects partial output, unrelated sentinels and contradictory success events', async () => {
+  for (const tail of [
+    '', 'data: [DONE]\n\n', 'data: {"type":"response.output_text.done","text":"secret"}\n\n',
+    'event: response.failed\n'+completed, completed.trimEnd()+'\n',
+    'data: {"type":"response.completed"}\n\n',
+    'data: {"type":"response.completed","response":{"status":"incomplete"}}\n\n',
+    'data: {"type":"response.completed","response":{"status":"completed","error":"secret"}}\n\n',
+    'data: {"type":"response.completed","response":{"status":"completed","incomplete_details":{"reason":"secret"}}}\n\n',
+    'data: {"type":"response.output_text.delta","delta":{"text":"secret"}}\n\n'+completed,
+    'data: {"choices":[]}\n\n'+completed
+  ]) {
+    await assert.rejects(capture(stream(outputDelta+tail), 'responses'), err => !err.message.includes('secret'))
+  }
+  await assert.rejects(capture(stream(completed), 'responses'),/No visible text/)
+})
+
+test('Responses failures abort after provisional text without exposing upstream details', async () => {
+  for (const type of ['error','response.failed','response.incomplete','response.cancelled']) {
+    const seen = []
+    const failure = 'data: '+JSON.stringify({type,message:'secret',response:{error:'secret'}})+'\n\n'
+    await assert.rejects(capture(stream(outputDelta+failure+completed), 'responses', undefined, t => seen.push(t)),
+      {message:'Upstream did not complete the response'})
+    assert.deepEqual(seen,['雨🌈'])
+  }
+})
+
+test('Responses matches the path suffix, requests no storage, and rejects NDJSON', async t => {
+  const replies = [
+    new Response(outputDelta+completed,{headers:{'content-type':'text/event-stream'}}),
+    new Response('{"response":"secret","done":true}',{headers:{'content-type':'application/ndjson'}})
+  ]
+  t.mock.method(globalThis,'fetch',async (url,options) => {
+    assert.deepEqual(JSON.parse(options.body),{model:'fixture',input:'hello',store:false,stream:true})
+    return replies.shift()
+  })
+  const run = () => probe('http://localhost/proxy/v1/responses/?x=1','fixture','hello')
+  assert.deepEqual(sizes(await run()),[2])
+  await assert.rejects(run(),{message:'Expected SSE for Responses'})
+})

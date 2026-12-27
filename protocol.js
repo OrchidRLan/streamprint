@@ -25,6 +25,33 @@ function choiceZero(choices) {
   if (choices.length === 1 && choices[0]?.index === undefined) return choices[0]
 }
 
+// Responses uses the same SSE framing as Chat Completions but has different
+// delta fields and a response-level terminal event. Part snapshots repeat
+// text, so counting them would both inflate the total and invent late arrivals.
+function responseEvent(obj, eventType) {
+  const {type, response} = obj
+  if (typeof type !== 'string' || !type || (eventType && eventType !== 'message' && eventType !== type)) {
+    throw Error('Malformed Responses event')
+  }
+  switch (type) {
+    case 'response.output_text.delta':
+      if (typeof obj.delta !== 'string') throw Error('Malformed Responses delta')
+      return {text:obj.delta}
+    case 'response.completed':
+      if (response?.status !== 'completed' || response.error || response.incomplete_details) {
+        throw Error('Invalid Responses completion')
+      }
+      return {done:true}
+    case 'response.failed':
+    case 'response.incomplete':
+    case 'response.cancelled':
+    case 'error':
+      throw Error('Upstream did not complete the response')
+    default:
+      return {}
+  }
+}
+
 export function formatOf(contentType) {
   const mime = (contentType || '').split(';', 1)[0].trim().toLowerCase()
   if (mime === 'text/event-stream') return 'sse'
@@ -38,19 +65,31 @@ export function formatOf(contentType) {
 // The returned trace still contains only timings and lengths.
 export async function capture(body, format, start = performance.now(), onText) {
   if (!body) throw Error('Missing stream body')
-  if (format !== 'sse' && format !== 'ndjson') throw Error('Unsupported stream format')
-  const sse = format === 'sse'
+  const responses = format === 'responses'
+  const sse = format === 'sse' || responses
+  if (!sse && format !== 'ndjson') throw Error('Unsupported stream format')
   const events = []
   let observed = 0
   let done = false
+  let eventType = ''
 
   function record(raw) {
-    if (sse && raw.trim() === '[DONE]') {
+    if (format === 'sse' && raw.trim() === '[DONE]') {
       done = true
       return
     }
     const obj = parseRecord(raw)
-    const text = sse ? choiceZero(obj.choices)?.delta?.content : obj.message?.content ?? obj.response
+    let text
+    if (responses) {
+      const event = responseEvent(obj, eventType)
+      text = event.text
+      done = event.done === true
+    } else if (sse) {
+      text = choiceZero(obj.choices)?.delta?.content
+    } else {
+      text = obj.message?.content ?? obj.response
+      done = obj.done === true
+    }
     if (typeof text === 'string' && text.length) {
       if (events.length >= MAX_CHUNKS) throw Error('Trace exceeds 50,000 visible chunks')
       let size = 0
@@ -58,12 +97,10 @@ export async function capture(body, format, start = performance.now(), onText) {
       events.push([observed, size])
       onText?.(text)
     }
-    if (!sse && obj.done === true) done = true
   }
 
   let data = []
   let size = 0
-  let eventType = ''
   function line(value) {
     if (value.length > MAX_LINE) throw Error('Oversize event')
     if (!sse) {

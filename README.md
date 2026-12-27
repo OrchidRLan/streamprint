@@ -91,7 +91,7 @@ async function traceReply(getTextStream, output) {
 }
 ```
 
-For raw Fetch streams, the [protocol reader](protocol.js) accepts a synchronous fourth argument, `capture(body, format, start, onText)`. It calls `onText` with each visible text delta. This opt-in callback has access to raw text. Keep it local and avoid logging the contents. The returned trace contains only timings and lengths. See [the browser example](tools/loopback.js) for its use with `createStreamprint`.
+For raw Fetch streams, the [protocol reader](protocol.js) accepts a synchronous fourth argument, `capture(body, format, start, onText)`. Use `'sse'` for Chat Completions, `'responses'` for OpenAI Responses, or `'ndjson'` for Ollama. It calls `onText` with each visible text delta, even if the stream later fails. Keep this callback local and avoid logging the contents. Only save a trace once capture resolves. The returned trace contains only timings and lengths. See [the browser example](tools/loopback.js) for its use with `createStreamprint`.
 
 Keep your app's own batching policy when instrumenting it. A framework state setter can run before the DOM changes. Record the actual append in that case. This measurement ends at DOM mutation and excludes any subsequent wait for a screen refresh.
 
@@ -118,8 +118,11 @@ Import the files into A and B. Use the full URL for your model server.
 | [Ollama chat](https://docs.ollama.com/api/chat) · `/api/chat` | `messages` | `message.content` | `done: true` |
 | [Ollama generate](https://docs.ollama.com/api/generate) · `/api/generate` | `prompt` | `response` | `done: true` |
 | Chat Completions · `/v1/chat/completions` | `messages` | choice 0 · `delta.content` | `[DONE]` |
+| [OpenAI Responses](https://developers.openai.com/api/docs/guides/streaming-responses) · `/v1/responses` | `input` | `response.output_text.delta` | `response.completed` |
 
 Remote endpoints require HTTPS. Only set `STREAMPRINT_KEY` for a trusted remote host. It receives that bearer token and your prompt. Requests may incur provider charges. Set `STREAMPRINT_PROMPT` to override the default rain prompt. Redirects are disabled.
+
+For a URL ending in `/responses` or `/responses/`, the probe requests [`store: false`](https://developers.openai.com/api/docs/guides/migrate-to-responses). Check your provider’s data retention policy before sending sensitive prompts. To exercise the Responses path locally without credentials or a model, run `node tools/check-http.js`.
 
 ## Check traces in CI
 
@@ -175,6 +178,7 @@ The probe timestamps each decoded block at the client. Events completed in the s
 ### Reader behavior
 
 - [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) (`text/event-stream`) accepts CR, LF or CRLF, comments and multiline data. A blank line must finish each event, including the sentinel. A lone unindexed choice is treated as choice zero.
+- [Responses events](https://developers.openai.com/api/reference/resources/responses/streaming-events) must include the JSON `type`. The reader combines output text deltas in arrival order and skips tool arguments, reasoning, refusals and repeated text snapshots. An `output_text.done` event ends one part. Only `response.completed` with status `completed` finishes the trace. Failed or incomplete responses produce no trace, even after text arrives.
 - [Ollama streams](https://docs.ollama.com/api/streaming) use `application/x-ndjson`. The reader also accepts `application/ndjson` and a final JSON record without a newline.
 - Missing end markers, invalid UTF-8, malformed JSON and empty output fail the capture. The probe times out after 120 seconds and limits each line or assembled data field to 2,097,152 UTF-16 code units, with up to 4,096 data lines per SSE event and 50,000 text chunks per trace.
 

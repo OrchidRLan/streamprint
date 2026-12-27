@@ -17,6 +17,16 @@ const server = createServer(async (req,res) => {
     assert.equal(payload.prompt, 'PRIVATE_IN')
     res.writeHead(200,{'Content-Type':'Application/X-Ndjson'})
     res.end('{"response":"PRIVATE_OUT","done":true}')
+  } else if (req.url.startsWith('/v1/responses')) {
+    assert.deepEqual(payload,{model:'mock',stream:true,input:'PRIVATE_IN',store:false})
+    res.writeHead(200,{'Content-Type':'text/event-stream'})
+    res.write('event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"PRIVATE_OUT"}\n\n')
+    res.write('data: {"type":"response.output_text.done","text":"PRIVATE_OUT"}\n\n')
+    if (req.url === '/v1/responses?partial') {
+      res.end('data: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"PRIVATE_REASON"}}}\n\n')
+    } else {
+      res.end('data: {"type":"response.completed","response":{"status":"completed","output":[{"text":"PRIVATE_OUT"}]}}\n\n')
+    }
   } else if (req.url === '/malformed') {
     res.writeHead(200,{'Content-Type':'text/event-stream'})
     res.end('data: {"choices": ["PRIVATE_OUT"\r\r')
@@ -37,7 +47,7 @@ const probe = path => run(process.execPath, [cli, 'http://127.0.0.1:'+server.add
   env: {STREAMPRINT_KEY:'PRIVATE_KEY',STREAMPRINT_PROMPT:'PRIVATE_IN'}
 })
 try {
-  for (const [path,n] of [['/api/generate',11],['/v1/chat/completions',2]]) {
+  for (const [path,n] of [['/api/generate',11],['/v1/chat/completions',2],['/v1/responses',11]]) {
     const {stdout,stderr} = await probe(path)
     assert.equal(stderr,'')
     assert(!stdout.includes('PRIVATE'))
@@ -53,5 +63,7 @@ try {
     console.log(path,'probe → report PASS')
   }
   await assert.rejects(probe('/malformed'),{stdout:'',stderr:'Malformed stream data\n',code:1})
-  console.log('PASS malformed stream redaction')
+  await assert.rejects(probe('/v1/responses?partial'),
+    {stdout:'',stderr:'Upstream did not complete the response\n',code:1})
+  console.log('PASS malformed and incomplete stream redaction')
 } finally {server.close()}
