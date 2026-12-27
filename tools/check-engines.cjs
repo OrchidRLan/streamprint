@@ -8,6 +8,7 @@ const {checkPosterPng} = require('./check-png.cjs')
 const {checkReport} = require('./check-report.cjs')
 const {checkStudy} = require('./check-study.cjs')
 const {checkClocks} = require('./check-clocks.cjs')
+const {checkReplay} = require('./check-replay.cjs')
 
 const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname,'../index.html')).href
@@ -93,6 +94,7 @@ async function main() {
   for (const engine of [webkit,firefox]) {
     const browser = await engine.launch()
     try {
+      if (!standalone) await checkReplay(browser)
       await check(browser,false)
       await check(browser,true)
     } finally {

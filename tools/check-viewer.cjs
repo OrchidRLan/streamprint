@@ -10,6 +10,7 @@ const {checkPosterPng} = require('./check-png.cjs')
 const {checkReport,checkFirstWrite} = require('./check-report.cjs')
 const {checkStudy} = require('./check-study.cjs')
 const {checkClocks} = require('./check-clocks.cjs')
+const {checkReplay} = require('./check-replay.cjs')
 const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname, '../index.html')).href
 
@@ -496,6 +497,7 @@ async function checkSpeed(browser) {
 async function main() {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
   try {
+    if (!standalone) await checkReplay(browser)
     await checkSpeed(browser)
     for (const width of [1280,390,320]) await check(browser,width)
   } finally {

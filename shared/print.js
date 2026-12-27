@@ -13,9 +13,24 @@ function dialPeaks(pair) {
   return peaks
 }
 
+// Reveal marks once, leaving the ordinary finished print behind. The SVG
+// has no script, and a viewer without motion support sees the final state.
+const replayStyle = `
+    <style>
+      @media screen and (prefers-reduced-motion:no-preference) {
+        @keyframes sp-arrive {from{opacity:0}to{opacity:1}}
+        @keyframes sp-trace {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+        @keyframes sp-clock {from{transform:rotate(0deg);opacity:1}to{transform:rotate(324deg);opacity:1}}
+        .sp-mark {animation:sp-arrive 1ms step-start var(--sp-at) backwards}
+        .sp-draw {stroke-dasharray:1;animation:sp-trace var(--sp-wait) linear var(--sp-at) backwards}
+        .sp-hand {animation:sp-clock 4000ms linear}
+      }
+    </style>`
+
 // Render an analyzed receipt-commit pair as a portable timing print.
-function renderDial(pair, light = false) {
+function renderDial(pair, light = false, replay = false) {
   const [receipt,commit] = pair.traces
+  const motion = replay && commit.end > 0
   const {ink,muted,paper,startInk,endInk,tint1,tint2,rule,grid,rim} = light ? {
     ink:'#18202c', muted:'#455064', paper:'#fbf8ef', rule:'#88929d', grid:'#cbd2d5',
     startInk:'#2445b8', endInk:'#bc3d18', tint1:'#ae4768', tint2:'#226b85', rim:'#057669'
@@ -36,6 +51,20 @@ function renderDial(pair, light = false) {
   const total = receipt.total
   const subset = pair.flow.length === total ? '' : `${pair.flow.length} OF `
   const coverage = `${subset}${number(total)} CODE POINT${total === 1 ? '' : 'S'}`
+  const at = t => +(4000*t/commit.end).toFixed(6)
+  const mark = t => motion ? ` class="sp-mark" style="--sp-at:${at(t)}ms"` : ''
+  function timedPath(d,from,to) {
+    if (!motion) return d
+    const timing = to > from
+      ? ` pathLength="1" class="sp-draw" style="--sp-at:${at(from)}ms;--sp-wait:${at(to-from)}ms"`
+      : mark(from)
+    return `<path d="${d}"${timing}/>`
+  }
+  function strokes(paths,stroke,width) {
+    const paint = `stroke="${stroke}" stroke-width="${width}"`
+    const body = paths.join('')
+    return motion ? `<g ${paint}>${body}</g>` : `<path d="${body}" ${paint}/>`
+  }
 
   // Angle encodes time at both ends. A smoothstep interpolation follows
   // the clockwise delay, including waits longer than half a revolution.
@@ -74,19 +103,22 @@ function renderDial(pair, light = false) {
   const bars = []
   const peaks = dialPeaks(pair)
   peaks.forEach((peak,i) => {
-    if (peak) bars.push(segment(start+span*(i+0.5)/peaks.length,367,368+47*peak/pair.peak))
+    if (!peak) return
+    const d = segment(start+span*(i+0.5)/peaks.length,367,368+47*peak/pair.peak)
+    // Reveal a sector's peak only when that entire interval has elapsed.
+    bars.push(timedPath(d,commit.end*(i+1)/peaks.length))
   })
   const threads = []
   const dots = [new Map(),new Map()]
   for (const [a,b] of pair.flow) {
-    threads.push(thread(a,b))
+    threads.push(timedPath(thread(a,b),a,b))
     dots[0].set(a,(dots[0].get(a)||0)+1)
     dots[1].set(b,(dots[1].get(b)||0)+1)
   }
   function marks(index,r,fill) {
     return Array.from(dots[index],([t,n]) => {
       const a = angle(t)
-      return `<circle cx="${round(r*Math.cos(a))}" cy="${round(r*Math.sin(a))}" r="${round(Math.min(12,3+1.6*Math.sqrt(n)))}" fill="${fill}"/>`
+      return `<circle cx="${round(r*Math.cos(a))}" cy="${round(r*Math.sin(a))}" r="${round(Math.min(12,3+1.6*Math.sqrt(n)))}" fill="${fill}"${mark(t)}/>`
     }).join('')
   }
   function stat(x,label,n,unit) {
@@ -101,10 +133,15 @@ function renderDial(pair, light = false) {
   const range = commit.end ? `0 – ${number(commit.end)} ms` : '0 ms'
   const size = Math.min(74,Math.floor(300/p95.length))
   const gap = t => t.gap === null ? 'unavailable' : `${number(t.gap)} ms`
+  const sweep = motion ? `
+      <g class="sp-hand" opacity="0">
+        <path d="${segment(start,107,447)}" stroke="${ink}" opacity=".56" stroke-width="2"/>
+        <path d="${segment(start,426,457)}" stroke="${startInk}" stroke-width="7" stroke-linecap="round"/>
+      </g>` : ''
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" role="img" aria-labelledby="title desc" font-family="${mono}" fill="${ink}">
   <title id="title">Streamprint / Arrival to commit</title>
-  <desc id="desc">Time runs clockwise from 0 to ${number(commit.end)} ms. Each line connects a code point's arrival on the outer ring to its DOM update on the inner ring. ${coverage}. The 95th percentile wait is ${p95} ms. Longest receipt gap ${gap(receipt)}, longest DOM gap ${gap(commit)}. Peak backlog ${number(pair.peak)} code points.</desc>
-  <defs>
+  <desc id="desc">Time runs clockwise from 0 to ${number(commit.end)} ms. Each line connects a code point's arrival on the outer ring to its DOM update on the inner ring. ${coverage}. The 95th percentile wait is ${p95} ms. Longest receipt gap ${gap(receipt)}, longest DOM gap ${gap(commit)}. Peak backlog ${number(pair.peak)} code points.${motion?' The four-second replay follows the recorded timing once.':''}</desc>
+  <defs>${motion?replayStyle:''}
     <radialGradient id="thread" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${outer}">
       <stop offset=".36" stop-color="${endInk}"/><stop offset=".55" stop-color="${tint1}"/>
       <stop offset=".78" stop-color="${tint2}"/><stop offset="1" stop-color="${startInk}"/>
@@ -126,8 +163,8 @@ function renderDial(pair, light = false) {
     <g fill="none" stroke="${grid}">
       <path d="${[125,181,237,293,348,367,429].map(ring).join('')}"/>
       <path d="${ticks.join('')}" stroke="${muted}" stroke-width="1.4"/>
-      <path d="${bars.join('')}" stroke="${rim}" stroke-width="3.6"/>
-      <path d="${threads.join('')}" stroke="url(#thread)" stroke-width="${pair.flow.length > 90 ? 1.8 : 2.7}"/>
+      ${strokes(bars,rim,3.6)}
+      ${strokes(threads,'url(#thread)',pair.flow.length > 90 ? 1.8 : 2.7)}${sweep}
     </g>
     ${marks(0,outer,startInk)}
     ${marks(1,inner,endInk)}

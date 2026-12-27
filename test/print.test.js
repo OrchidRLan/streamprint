@@ -58,6 +58,7 @@ test('one simultaneous event leaves all sectors clear and gaps unavailable', () 
   assert.equal(svg.match(/>n\/a</g).length,2)
   assert.match(svg,/1 CODE POINT</)
   assert.doesNotMatch(svg,/NaN|undefined|Infinity/)
+  assert.equal(renderDial(pair,false,true),svg)
 })
 
 test('maximum-size input still draws a bounded sample and exact peak', () => {
@@ -70,6 +71,54 @@ test('maximum-size input still draws a bounded sample and exact peak', () => {
   assert.equal(svg.match(/<circle /g).length,256)
   assert(Buffer.byteLength(svg)<180000)
   assert.doesNotMatch(svg,/NaN|undefined|Infinity/)
+  const replay = renderDial(pair,false,true)
+  assert.equal(replay.match(/class="sp-draw"/g).length,128)
+  assert.equal(replay.match(/<circle /g).length,256)
+  assert(Buffer.byteLength(replay)<210000)
+  assert.doesNotMatch(replay,/NaN|undefined|Infinity/)
+})
+
+test('replay exports reproduce the gallery with no script, repeated animation or metadata',()=>{
+  for (const [name,source,palette] of [
+    ['server','loopback/server',[]],['ui','loopback/ui',[]],['cpu','stories/frame',['--paper']]
+  ]) {
+    const data = JSON.parse(read(source+'.json'))
+    data.note = 'private <script>alert(1)</script>'
+    const result = run(['--replay','-',...palette],JSON.stringify(data))
+    assert.equal(result.status,0)
+    assert.equal(result.stderr,'')
+    assert.equal(result.stdout,read('prints/'+name+'-replay.svg'))
+    assert.match(result.stdout,/@media screen and \(prefers-reduced-motion:no-preference\)/)
+    assert.doesNotMatch(result.stdout,/private|<script|href=|infinite|@import|url\([^#]/)
+  }
+  for (const args of [['--replay','--replay','-'],['--replay','--foo','-'],['--replay']]) {
+    const result = run(args)
+    assert.equal(result.status,2)
+    assert.equal(result.stdout,'')
+  }
+})
+
+test('every sampled line starts at receipt and ends at its commit on the same four-second clock',()=>{
+  for (const pair of [
+    metrics.analyzePair(JSON.parse(read('stories/frame.json'))),
+    analyze([[0,1],[0,2],[250,1]],[[0,1],[300,3]]),
+    analyze([[0,1],[86399999,1]],[[0,1],[86400000,1]])
+  ]) {
+    const replay = renderDial(pair,false,true)
+    const drawing = replay.match(/<g stroke="url\(#thread\)"[^>]*>(.*?)<\/g>/)[1]
+    const paths = [...drawing.matchAll(/<path d="([^"]+)"[^>]*?--sp-at:([\d.]+)ms(?:;--sp-wait:([\d.]+)ms)?"/g)]
+    assert.equal(paths.length,pair.flow.length)
+    assert.equal(paths.map(p=>p[1]).join(''),renderDial(pair).match(/<path d="([^"]+)" stroke="url\(#thread\)"/)[1])
+    const scale = 4000/pair.traces[1].end
+    for (const [i,[,d,start,wait]] of paths.entries()) {
+      const [arrival,commit] = pair.flow[i]
+      assert(Math.abs(+start-arrival*scale)<1e-6)
+      assert(Math.abs(+start+(+wait||0)-commit*scale)<2e-6)
+      assert.equal(wait===undefined,arrival===commit)
+      assert.equal(d.includes('C'),arrival!==commit)
+      if (wait) assert(+wait>0)
+    }
+  }
 })
 
 test('the print ignores arbitrary metadata and never invents a pair from one stream', () => {

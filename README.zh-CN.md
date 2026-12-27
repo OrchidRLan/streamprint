@@ -49,7 +49,10 @@ mkdir -p .local
 node print.js examples/loopback/ui.json > .local/ui.svg
 node print.js examples/ui-batching.json > .local/batches.svg
 node print.js examples/loopback/ui.json --paper > .local/ui-paper.svg
+node print.js examples/loopback/ui.json --replay > .local/ui-replay.svg
 ```
+
+加上 `--replay` 可生成[四秒动态海报](examples/prints)，也能搭配 `--paper`。外圈收到文字时开始画线，写入页面时到达内圈。两个时间相同就立即画完整条线。指针走到一半时，**Server hold** 没有任何文字在等，**UI hold** 还有 12 个码点没写入。每张 SVG 只播放一次，刷新即可重播。系统开启减少动态效果时会直接显示完整海报。
 
 ## 在终端核对
 
