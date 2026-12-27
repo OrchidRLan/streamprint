@@ -15,14 +15,16 @@ Both outputs contained the same 565 Unicode code points. The six fans show which
 
 ## Inspect the 50 ms mark
 
-From the repository root, using Node.js 22 or newer, run the following commands. The checked-in recordings need no extra dependencies.
+In the [offline viewer](../../README.md#try-it-offline), choose **CPU model** from the **HTTP pair** menu. It opens at 50 ms. Switch between **Per frame** and **Per delta**. Both share a 97 ms axis, even though the immediate writes finished at 92 ms. Switching pauses playback and keeps the cursor in place. Press **Resume** to play at 0.05× speed or change **Speed**. The measured timestamps stay unchanged.
+
+At 50 ms both elements had received 147 chunks containing 358 code points. The immediate element had committed all of them. The other had written 332 code points in three batches, leaving 26 in the queue.
+
+To verify the same instant from the repository root, use Node.js 22 or newer. The checked-in recordings need no extra dependencies.
 
 ```sh
 node report.js examples/stories/immediate.json --at-ms 50
 node report.js examples/stories/frame.json --at-ms 50
 ```
-
-Both views had received 147 chunks containing 358 code points. The first had committed all of them. The second had written 332 code points in three batches, leaving 26 in the queue. Open either JSON file in the [offline viewer](../../README.md#try-it-offline) to scrub the same run.
 
 ## Reproduce with a real CPU model
 

@@ -73,6 +73,25 @@ svg[hidden]{display:none}
   #paired .switch button[aria-pressed=true]{font-weight:bold;text-decoration:underline 2px;text-underline-offset:4px}
 }
 .pair-actions{display:flex;flex-wrap:wrap;gap:8px}
+#modelControls:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;width:100%;padding:0 0 10px;margin-bottom:5px;border-bottom:1px solid #d3d4cb;color:#20211e}
+#modelControls .switch{border-color:#20211e}
+#modelControls .switch button[aria-pressed=true]{background:#20211e}
+/* Keep the plots aligned when the other policy has no queue to jump to. */
+#modelControls:not([hidden]) ~ .pair-actions #peak[hidden]{display:block;visibility:hidden}
+#modelControls:not([hidden]) ~ #queueReadout{min-width:23ch}
+#modelCounts{flex:auto;line-height:1.45;font-variant-numeric:tabular-nums}
+#modelControls label{display:flex;align-items:center;gap:7px;font-size:12px}
+#speed{font:12px ui-monospace,monospace;cursor:pointer;color:inherit;background:transparent;padding:6px;border:1px solid #a5a69f;border-radius:20px}
+@media(max-width:700px){
+  #summary{white-space:pre-line}
+  #modelControls:not([hidden]) ~ #queueReadout{font-size:11px}
+  #modelControls:not([hidden]){justify-content:space-between;column-gap:6px}
+  #modelCounts{order:3;flex-basis:100%;font-size:11px}
+  #modelControls .switch button{padding-inline:8px;font-size:11px}
+  #modelControls label{gap:3px;font-size:11px}
+  #speed{font-size:11px;padding:5px}
+}
+@media(max-width:700px),(pointer:coarse){#speed{min-height:44px}}
 #poster{color:#f6f5ef;background:#101827;border-color:#101827}
 #poster:hover{color:#deff63}
 @media(max-width:375px){
@@ -131,6 +150,9 @@ html:has(#posterDialog[open]){overflow:hidden}
 <div class="bar"><button id="play">▶ Replay</button><input id="time" type="range" min="0" aria-label="Playback position in milliseconds" aria-describedby="timelineHint"><output id="clock" aria-live="off"></output>
 <div class="tools"><select id="recording" aria-label="Choose a recording">
   <option value="http">HTTP pair</option>
+  <optgroup label="Recorded inference">
+    <option value="stories">CPU model</option>
+  </optgroup>
   <optgroup label="Browser recordings">
     <option value="steady">Steady</option>
     <option value="server">Server hold</option>
@@ -148,6 +170,19 @@ html:has(#posterDialog[open]){overflow:hidden}
   <div><b>COMMITTED TO THE DOM · BATCHES OF 12</b><span id="written"></span></div>
 </div>
 <div id="paired" hidden>
+  <div id="modelControls" hidden>
+    <div class="switch" role="group" aria-label="DOM update policy">
+      <button id="immediatePolicy" aria-pressed="false">Per delta</button>
+      <button id="framePolicy" aria-pressed="true">Per frame</button>
+    </div>
+    <span id="modelCounts"></span>
+    <label>Speed<select id="speed" aria-label="Replay speed">
+      <option value="0.05">0.05×</option>
+      <option value="0.1">0.1×</option>
+      <option value="0.25">0.25×</option>
+      <option value="1">1×</option>
+    </select></label>
+  </div>
   <div class="switch" role="group" aria-label="Paired trace view">
     <button id="flowTab" aria-pressed="true" aria-controls="flow">Flow</button>
     <button id="backlogTab" aria-pressed="false" aria-controls="backlog">Backlog</button>
@@ -182,5 +217,5 @@ html:has(#posterDialog[open]){overflow:hidden}
     <button id="posterSave" aria-label="Save SVG poster">↓ Save SVG</button>
   </div>
 </dialog>
-<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/print.js"></script><script src="recorder.js"></script><script src="view.js"></script>
+<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="examples/stories/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/print.js"></script><script src="recorder.js"></script><script src="view.js"></script>
 </html>

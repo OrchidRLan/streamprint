@@ -6,7 +6,7 @@
 
 Streamprint 把同一段文字的两个时间点连起来。蓝点表示应用收到文字，橙点表示应用把文字写入页面。沿着线看，就能找出哪些文字已经到了，却还在等待显示。
 
-想看真实模型的输出节奏，可以直接打开[本地推理实验](examples/stories)和[六次页面更新的时间盘](examples/stories/frame.svg)。同一条生成流送到两个页面元素，逐块追加写了 256 次，按帧合并只写了 6 次。两边最终文字完全相同。
+想看真实模型的输出节奏，解压后用浏览器打开 **streamprint.html**，从 **HTTP pair** 菜单选 **CPU model**。[本地推理实验](examples/stories)把同一条生成流送到两个页面元素。逐块追加写了 256 次，按帧合并只写了 [6 次](examples/stories/frame.svg)。两边最终文字完全相同。
 
 ![UI hold 录制停在第 812 毫秒，12 个码点已到达应用，仍在等待写入页面](examples/preview.png)
 
@@ -83,7 +83,9 @@ p95 按码点计算。第二次录制里，至少 95% 的码点在收到后的 7
 
 [这次实验](examples/stories)使用公开的 [stories260K 模型](https://huggingface.co/karpathy/tinyllamas/tree/0bd21da7698eaf29a0d7de3992de8a46ef624add/stories260K)，直接在 CPU 上逐步生成文字。应用收到同一个文本块时，两条记录共用一个接收时间。第一条立即写入 DOM，第二条等到浏览器下一次动画帧回调再一起写入。
 
-不安装模型也能检查当时发生了什么。在第 50 毫秒，两边都收到了 358 个码点。第一条已全部写入，第二条写入了 332 个，还剩 26 个在等。
+离线版内置了这次实验的时间和长度数据，不含模型权重或生成的文字。选择 **CPU model** 后，时间轴停在第 50 毫秒。**Per frame** 已收到 358 个码点，写入了 332 个，还有 26 个在等。切到 **Per delta**，同一时刻已经全部写入。两条记录共用一条 97 毫秒的时间轴，切换时保留当前位置。点 **Resume** 默认以 0.05 倍速回放，**Speed** 只改变播放速度，图表仍显示实测时间。
+
+在命令行也能核对这一刻。
 
 ```sh
 node report.js examples/stories/immediate.json --at-ms 50

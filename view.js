@@ -4,12 +4,14 @@ const number = new Intl.NumberFormat('en-US')
 const ms = value => value === null ? 'n/a' : number.format(value) + ' ms'
 let traces, names, duration, frame, width
 let paired = null, revision = 0
-const demoHelp = 'B holds 42 synthetic chunks before releasing them. Choose Server hold and UI hold from the menu to see how two similar pauses arose at different stages.'
+let modelPolicy = 'frame'
+const demoHelp = 'B holds 42 synthetic chunks before releasing them. Choose CPU model to compare two ways of displaying one real response, or try Server hold and UI hold to locate a simulated pause.'
 const pairHelp = 'Each line links a code point’s arrival to its DOM update. Dark lines mark text still waiting at the cursor. Switch to Backlog for the exact count over time. DOM updates can precede screen paint.'
 const scenario = {
   steady:'The server and app passed through 48 synthetic deltas without a deliberate hold.',
   server:'The server held 24 deltas, then sent them with the next one.',
   ui:'The app received text steadily but held 24 deltas before updating the DOM.',
+  stories:'One local stories260K run fed two elements in Chromium. “Per delta” appended each piece immediately. “Per frame” grouped arrivals until the next animation frame. Switch policies to compare the same instant. Speed changes replay only. All timings are rounded to milliseconds.',
   live:'This browser appended synthetic text in batches of 12 code points.'
 }
 const importHelp = 'Import a single trace into either row, or a receipt-commit JSON file into either row to replace both.'
@@ -172,6 +174,12 @@ function show(position) {
     }
     description += ', '+quantity
     if (waiting) description += ', oldest wait '+ms(oldestWaitMs)
+    if (!$('modelControls').hidden) {
+      const received = number.format(current.received.codePoints)
+      const committed = number.format(current.committed.codePoints)
+      $('modelCounts').textContent = `${received} received · ${committed}/${number.format(traces[0].total)} code points written`
+      description += `, ${received} code points received, ${committed} written`
+    }
   }
   traces.forEach((t, i) => {
     const count = current ? (i ? current.committed : current.received).chunks : arrivalsAt(t.events, position)
@@ -215,19 +223,35 @@ function jumpTo(position) {
   $('inspection').textContent = $('time').getAttribute('aria-valuetext')
 }
 
-function loadPair(analysis, source = 'custom') {
+function loadPair(analysis, source = 'custom', position) {
   $('recording').value = source
-  viewMode = 'flow'
+  if (position === undefined) viewMode = 'flow'
   paired = analysis
   traces = paired.traces
   names = ['App receipt', 'DOM commit']
   $('help').textContent = (scenario[source] ? scenario[source] + ' ' : '') + pairHelp
-  render()
+  render(position)
+}
+
+function showModel(policy, initial = false) {
+  modelPolicy = policy
+  for (const name of ['immediate','frame']) {
+    $(name+'Policy').setAttribute('aria-pressed',String(name === policy))
+  }
+  if (initial) {
+    viewMode = 'flow'
+    $('speed').value = '0.05'
+  } else revision++ // A policy change supersedes any pending file import.
+  loadPair(analyzePair(window.stories[policy]),'stories',initial ? 50 : +$('time').value)
 }
 
 function report() {
   const [a,b] = traces
   const selected = $('recording').value
+  if (paired && selected === 'stories') {
+    const policy = modelPolicy === 'frame' ? 'Per frame' : 'Per delta'
+    return `stories260K on CPU · ${a.events.length} arrivals.\n${policy} · ${b.events.length} writes · ${ms(paired.p95)} p95 wait.`
+  }
   if (paired && Object.hasOwn(window.loopback,selected)) {
     return `The longest gap was ${ms(a.gap)} at receipt and ${ms(b.gap)} at the DOM. The p95 UI wait was ${ms(paired.p95)}.`
   }
@@ -244,13 +268,21 @@ function queueReport() {
     : 'Every code point was committed in the same millisecond it arrived.'
 }
 
-function render() {
+function render(position) {
   // A pending file read can finish while the previous print is open.
   if ($('posterDialog').open) $('posterDialog').close()
   stop()
   duration = Math.max(1, ...traces.map(t => t.end))
+  const model = $('recording').value === 'stories'
+  $('modelControls').hidden = !model
+  if (model) {
+    // The immediate element finished first. Keep both axes aligned through
+    // the final frame so a policy change never moves the same receipt.
+    duration = Math.max(...Object.values(window.stories).map(run => run.committed.at(-1)[0]))
+  }
   $('time').max = duration
-  $('time').value = duration
+  $('time').value = position ?? duration
+  if (position < duration) $('play').textContent = '▶ Resume'
   $('paired').hidden = !paired
   $('peak').hidden = !paired?.peak
   $('backlog').replaceChildren()
@@ -340,22 +372,29 @@ for (const [i,id] of ['A','B'].entries()) {
   $('import'+i).onchange = event => importRecording(i,event.target)
 }
 
-$('play').onclick = () => {
-  if (frame) {
-    seek(+$('time').value)
-    return
-  }
+function play() {
   const pos = +$('time').value
   $('inspection').textContent = ''
-  const start = performance.now() - (pos === duration ? 0 : pos)
+  const speed = $('modelControls').hidden ? 1 : +$('speed').value
+  const offset = pos === duration ? 0 : pos
+  const start = performance.now()
   $('play').textContent = 'Ⅱ Pause'
   function tick() {
-    const now = Math.min(duration, Math.round(performance.now()-start))
+    const now = Math.min(duration, offset+Math.round((performance.now()-start)*speed))
     show(now)
     if (now < duration) frame = requestAnimationFrame(tick)
     else stop()
   }
   tick()
+}
+$('play').onclick = () => frame ? seek(+$('time').value) : play()
+$('speed').onchange = () => {
+  if (!frame) return
+  stop()
+  play()
+}
+for (const policy of ['immediate','frame']) {
+  $(policy+'Policy').onclick = () => showModel(policy)
 }
 $('time').oninput = () => seek(+$('time').value)
 // Some browsers only expose the numeric value of a native range control
@@ -460,6 +499,7 @@ window.onresize = draw
 function chooseRecording() {
   revision++
   const source = $('recording').value
+  if (source === 'stories') return showModel('frame',true)
   if (Object.hasOwn(window.loopback,source)) return loadPair(analyzePair(window.loopback[source]),source)
   paired = null
   $('help').textContent = demoHelp + ' ' + importHelp

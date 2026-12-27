@@ -12,17 +12,20 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 ARCHIVE = DIST / "streamprint.zip"
 ENTRY = "streamprint.html"
-SAMPLES = "examples/loopback/samples.js"
-SCRIPTS = ("examples/pair.js", SAMPLES, "shared/metrics.js", "shared/print.js",
+SAMPLES = {"loopback": ("steady", "server", "ui"), "stories": ("immediate", "frame")}
+SCRIPTS = ("examples/pair.js", *(f"examples/{name}/samples.js" for name in SAMPLES),
+           "shared/metrics.js", "shared/print.js",
            "recorder.js", "view.js")
 
 
-def samples():
+def samples(name):
     # Classic script so the source viewer can open through file:// as well.
-    directory = ROOT / "examples" / "loopback"
+    directory = ROOT / "examples" / name
     pairs = {key: json.loads((directory / f"{key}.json").read_text(encoding="utf-8"))
-             for key in ("steady", "server", "ui")}
-    return "window.loopback=" + json.dumps(pairs, separators=(",", ":")) + "\n"
+             for key in SAMPLES[name]}
+    if name == "stories" and pairs["immediate"]["received"] != pairs["frame"]["received"]:
+        raise ValueError("The two DOM policies must share one receipt timeline")
+    return f"window.{name}=" + json.dumps(pairs, separators=(",", ":")) + "\n"
 
 
 def build():
@@ -65,12 +68,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="verify the tracked ZIP without writing files")
     args = parser.parse_args()
-    sample_path = ROOT / SAMPLES
-    if args.check:
-        if sample_path.read_text(encoding="utf-8") != samples():
-            raise SystemExit("Embedded samples are stale. Run python3 tools/build-viewer.py")
-    else:
-        sample_path.write_text(samples(), encoding="utf-8")
+    for name in SAMPLES:
+        sample_path = ROOT / "examples" / name / "samples.js"
+        if args.check:
+            if sample_path.read_text(encoding="utf-8") != samples(name):
+                raise SystemExit("Embedded samples are stale. Run python3 tools/build-viewer.py")
+        else:
+            sample_path.write_text(samples(name), encoding="utf-8")
     content = build()
     data = package(content)
     if args.check:

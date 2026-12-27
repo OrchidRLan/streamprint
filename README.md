@@ -14,11 +14,13 @@ Replay two streams side by side, or track a single response from app receipt to 
 
 **Server hold · UI hold · Repeated batching** — Follow each line from an arrival on the outer ring to a DOM write on the inner ring. The same 48 code points produced the first two prints. To [make a poster](#make-a-timing-print), select **UI hold** in the offline viewer and click **Poster**.
 
-**[Run a real model locally](examples/stories)** · One CPU-generated stream reached two DOM elements in Chromium. Writing each delta took 256 appends. Waiting for animation frames took six, with a p95 wait of 15 ms in this run. Both outputs matched the model author’s reference. [See the six batches](examples/stories/frame.svg) or inspect the [timing data](examples/stories/frame.json) offline.
+**[One CPU model, two ways to update the page](examples/stories)** · One generated stream reached two DOM elements in Chromium. Writing each delta took 256 appends. Waiting for animation frames took [six](examples/stories/frame.svg), with a p95 wait of 15 ms in this run. Both outputs matched the model author’s reference.
 
 ## Try it offline
 
 Unzip the download and open **streamprint.html** in a browser. Everything runs in that one file. You can disconnect from the network. If you cloned the repo, open **index.html** instead.
+
+Open the **HTTP pair** menu and select **CPU model**. The replay starts paused at 50 ms. **Per frame** has written 332 of the 358 code points received. Select **Per delta** to see all 358 written at that same instant. **Resume** plays the recording at 0.05× speed by default. The timestamps always show measured milliseconds. The download includes just the timings and lengths from this experiment, with no model weights or generated text.
 
 To reproduce the screenshot, open the **HTTP pair** menu and choose **UI hold**. Click halfway across **Flow**. At 812 ms, 12 code points are waiting. **Oldest wait** shows that the first of them has already waited 372 ms. The dark curves connect those arrivals to a later DOM write. Switch to **Backlog** at the same position, then choose **Jump to peak**. Compare **Server hold** at the midpoint. Its queue is empty because the text has yet to arrive.
 
@@ -285,7 +287,7 @@ python3 tools/build-viewer.py --check  # Compare the published bytes with source
 python3 tools/build-viewer.py          # Rebuild after editing the viewer
 ```
 
-The builder also regenerates `examples/loopback/samples.js` from the three JSON recordings for direct local playback. Commit changed generated files with their source. CI checks both the recordings and the ZIP.
+The builder regenerates `examples/loopback/samples.js` and `examples/stories/samples.js` from the JSON recordings for direct local playback. It checks that the two model recordings share the same receipt timeline. Commit changed generated files with their source. CI checks both the recordings and the ZIP.
 
 ### Check the offline viewer
 
