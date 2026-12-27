@@ -84,11 +84,15 @@ svg[hidden]{display:none}
 #modelControls:not([hidden]) ~ #queueReadout{min-width:23ch}
 #modelCounts{flex:auto;line-height:1.45;font-variant-numeric:tabular-nums}
 #modelControls label{display:flex;align-items:center;gap:7px;font-size:12px}
+@media(max-width:780px){
+  #modelControls:not([hidden]){justify-content:space-between}
+  #modelCounts{order:3;flex-basis:100%}
+}
 @media(max-width:700px){
   #summary{white-space:pre-line}
   #modelControls:not([hidden]) ~ #queueReadout{font-size:11px}
-  #modelControls:not([hidden]){justify-content:space-between;column-gap:6px}
-  #modelCounts{order:3;flex-basis:100%;font-size:11px}
+  #modelControls:not([hidden]){column-gap:6px}
+  #modelCounts{font-size:11px}
   #modelControls .switch button{padding-inline:8px;font-size:11px}
   #modelControls label{gap:3px;font-size:11px}
   #speed{font-size:11px;padding:5px 23px 5px 9px;width:74px}
@@ -173,6 +177,28 @@ html:has(#posterDialog[open]){overflow:hidden}
   #reportHint{font-size:11px;min-width:0}
 }
 @media(forced-colors:active){#gapStrip{outline:1px solid CanvasText}#gapFill{forced-color-adjust:none;background:CanvasText}}
+#trialPanel:not([hidden]){width:100%;padding-bottom:12px;margin-bottom:5px;border-bottom:1px solid #d3d4cb}
+#trialLegend{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;line-height:1.45;margin:0 0 9px;font-size:12px}
+#trialTitle{color:#20211e}
+#trialGrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px}
+#trialGrid label{position:relative}
+#trialGrid input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer;z-index:1}
+#trialGrid span{display:block;border:1px solid #a5b6ae;border-radius:6px;padding:5px 4px;text-align:center;font-size:11px}
+#trialGrid input:hover+span{border-color:currentColor}
+#trialGrid input:checked+span{color:#fff;background:#075f55;border-color:#075f55;font-weight:bold}
+#trialGrid input:focus-visible+span{outline:3px solid #234ad8;outline-offset:2px}
+#trialGrid svg{height:28px;cursor:pointer;margin-bottom:3px}
+#trialGrid i{position:relative;display:block}
+#trialGrid i::after{content:"";position:absolute;top:0;bottom:0;left:var(--moment);width:1px;background:#20211e}
+#trialGrid input:checked+span i::after{background:#deff63}
+@media(max-width:700px){
+  #trialGrid{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+  #trialLegend{font-size:11px}
+  #trialGrid svg{height:22px}
+  #trialGrid span{padding:4px 3px}
+}
+@media(forced-colors:active){#trialGrid input:checked+span{outline:2px solid Highlight;text-decoration:underline}}
+@media(max-width:600px){#trialLegend{flex-direction:column}}
 </style>
 <main>
 <header><b>▥ Streamprint</b><span>01 / STREAM TIMING LAB</span></header>
@@ -183,6 +209,7 @@ html:has(#posterDialog[open]){overflow:hidden}
   <option value="http">HTTP pair</option>
   <optgroup label="Recorded inference">
     <option value="stories">CPU model</option>
+    <option value="trials">CPU trials</option>
   </optgroup>
   <optgroup label="Browser recordings">
     <option value="steady">Steady</option>
@@ -201,6 +228,10 @@ html:has(#posterDialog[open]){overflow:hidden}
   <div><b>COMMITTED TO THE DOM · BATCHES OF 12</b><span id="written"></span></div>
 </div>
 <div id="paired" hidden>
+  <div id="trialPanel" hidden>
+    <div id="trialLegend"><b id="trialTitle">Per-frame queues · Choose a trial</b><span id="trialPeak"></span></div>
+    <div id="trialGrid" role="radiogroup" aria-labelledby="trialTitle"></div>
+  </div>
   <div id="modelControls" hidden>
     <div class="switch" role="group" aria-label="DOM update policy">
       <button id="immediatePolicy" aria-pressed="false">Per delta</button>
@@ -262,5 +293,5 @@ html:has(#posterDialog[open]){overflow:hidden}
     </div>
   </div>
 </dialog>
-<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="examples/stories/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/report.js"></script><script src="shared/print.js"></script><script src="recorder.js"></script><script src="view.js"></script>
+<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="examples/stories/samples.js"></script><script src="shared/metrics.js"></script><script src="shared/study.js"></script><script src="shared/report.js"></script><script src="shared/print.js"></script><script src="recorder.js"></script><script src="view.js"></script>
 </html>

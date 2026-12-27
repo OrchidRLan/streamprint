@@ -7,6 +7,7 @@ const {resolve} = require('node:path')
 const {chromium} = require('playwright')
 const {checkPosterPng} = require('./check-png.cjs')
 const {checkReport} = require('./check-report.cjs')
+const {checkStudy} = require('./check-study.cjs')
 const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname, '../index.html')).href
 
@@ -197,6 +198,7 @@ async function check(browser, width) {
       assert.equal(await page.inputValue('#time'),paused)
     }
   }
+  await checkStudy(page,touch)
   // The same model response went to two DOM elements in one tab. Changing
   // policies should preserve both the receipt plot and the instant inspected.
   await page.selectOption('#recording','stories')

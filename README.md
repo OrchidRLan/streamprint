@@ -22,6 +22,8 @@ Unzip the download and open **streamprint.html** in a browser. Everything runs i
 
 Open the **HTTP pair** menu and select **CPU model**. The replay starts paused at 50 ms. **Per frame** has written 332 of the 358 code points received. Select **Per delta** to see all 358 written at that same instant. **Resume** plays the recording at 0.05× speed by default. The timestamps always show measured milliseconds. The download includes just the timings and lengths from this experiment, with no model weights or generated text.
 
+For a different comparison, select **CPU trials**. The clock opens at 14 ms. Trial **01** has just written its first batch. Choose **05** to see 198 code points still waiting at that same instant. Both runs had a 15 ms p95 wait. [Explore the 12 measurements](examples/stories#compare-the-trials-in-the-viewer).
+
 To reproduce the screenshot, open the **HTTP pair** menu and choose **UI hold**. Click halfway across **Flow**. At 812 ms, 12 code points are waiting. **Oldest wait** shows that the first of them has already waited 372 ms. The dark curves connect those arrivals to a later DOM write. Switch to **Backlog** at the same position, then choose **Jump to peak**. Compare **Server hold** at the midpoint. Its queue is empty because the text has yet to arrive.
 
 ![The UI hold recording at 812 ms. Twelve code points have arrived in the app and are waiting for a DOM update.](examples/preview.png)
@@ -339,7 +341,7 @@ python3 tools/build-viewer.py --check  # Compare the published bytes with source
 python3 tools/build-viewer.py          # Rebuild after editing the viewer
 ```
 
-The builder regenerates `examples/loopback/samples.js` and `examples/stories/samples.js` from the JSON recordings for direct local playback. It checks that the two model recordings share the same receipt timeline. Commit changed generated files with their source. CI checks both the recordings and the ZIP.
+The builder regenerates `examples/loopback/samples.js` and `examples/stories/samples.js` from the JSON and NDJSON recordings for direct local playback. It checks that each pair of model policies shares one receipt timeline. Tests reconstruct all 24 trial recordings and compare every event with the originals. Commit changed generated files with their source. CI checks both the recordings and the ZIP.
 
 ### Check the offline viewer
 

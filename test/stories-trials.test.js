@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
+import {runInNewContext} from 'node:vm'
+import study from '../shared/study.js'
+import metrics from '../shared/metrics.js'
 import {parseTrials,runOptions,summarizeTrials} from '../tools/stories/trials.js'
 import {renderStudy} from '../tools/stories/plot.js'
 
@@ -10,6 +13,18 @@ const file = name=>readFileSync(new URL('../examples/stories/'+name,import.meta.
 const data = file('trials.ndjson')
 const summary = (args,input)=>spawnSync(process.execPath,['tools/stories/summary.js',...args],{
   cwd:fileURLToPath(new URL('../',import.meta.url)),input,encoding:'utf8',timeout:10000
+})
+
+test('the offline study reconstructs every original event in both policies across all 12 trials',()=>{
+  const window = {}
+  runInNewContext(file('samples.js').toString(),{window})
+  const {stories,storyTrials} = JSON.parse(JSON.stringify(window))
+  const trials = study.expandTrials(stories.immediate.received,storyTrials)
+  assert.deepEqual(trials,parseTrials(data))
+  assert.equal(Math.max(...trials.map(t=>t.frame.committed.at(-1)[0])),98)
+  const [one,five] = [0,4].map(i=>metrics.analyzePair(trials[i].frame))
+  assert.deepEqual([13,14,15].map(one.backlogAt),[116,0,0])
+  assert.deepEqual([13,14,15].map(five.backlogAt),[186,198,0])
 })
 
 test('the model runner accepts a bounded trial count without silently repeating',()=>{

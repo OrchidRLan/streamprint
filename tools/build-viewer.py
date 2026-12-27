@@ -14,8 +14,26 @@ ARCHIVE = DIST / "streamprint.zip"
 ENTRY = "streamprint.html"
 SAMPLES = {"loopback": ("steady", "server", "ui"), "stories": ("immediate", "frame")}
 SCRIPTS = ("examples/pair.js", *(f"examples/{name}/samples.js" for name in SAMPLES),
-           "shared/metrics.js", "shared/report.js", "shared/print.js",
+           "shared/metrics.js", "shared/study.js", "shared/report.js", "shared/print.js",
            "recorder.js", "view.js")
+
+
+def compact_trials(directory, reference):
+    # One shared sequence of piece sizes. Store each trial's own arrival
+    # times, exceptions to immediate writes, and every frame batch.
+    records = [json.loads(line) for line in (directory / "trials.ndjson").read_text(encoding="utf-8").splitlines()]
+    if len(records) != 24:
+        raise ValueError("Expected 12 complete CPU trials")
+    sizes = [size for _, size in reference]
+    compact = []
+    for immediate, frame in zip(records[::2], records[1::2]):
+        events = immediate["received"]
+        writes = immediate["committed"]
+        if events != frame["received"] or any([n for _, n in row] != sizes for row in (events, writes)):
+            raise ValueError("CPU trials must share piece sizes and each policy pair must share arrivals")
+        changed = [[i, time] for i, (time, _) in enumerate(writes) if time != events[i][0]]
+        compact.append([[time for time, _ in events], changed, frame["committed"]])
+    return compact
 
 
 def samples(name):
@@ -25,7 +43,11 @@ def samples(name):
              for key in SAMPLES[name]}
     if name == "stories" and pairs["immediate"]["received"] != pairs["frame"]["received"]:
         raise ValueError("The two DOM policies must share one receipt timeline")
-    return f"window.{name}=" + json.dumps(pairs, separators=(",", ":")) + "\n"
+    result = f"window.{name}=" + json.dumps(pairs, separators=(",", ":")) + "\n"
+    if name == "stories":
+        trials = compact_trials(directory, pairs["immediate"]["received"])
+        result += "window.storyTrials=" + json.dumps(trials, separators=(",", ":")) + "\n"
+    return result
 
 
 def build():

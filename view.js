@@ -5,6 +5,7 @@ const ms = value => value === null ? 'n/a' : number.format(value) + ' ms'
 let traces, names, duration, frame, width
 let paired = null, revision = 0
 let modelPolicy = 'frame'
+let study, trialIndex = 0
 const demoHelp = 'B holds 42 synthetic chunks before releasing them. Choose CPU model to compare two ways of displaying one real response, or try Server hold and UI hold to locate a simulated pause.'
 const pairHelp = 'Each line links a code point’s arrival to its DOM update. Dark lines mark text still waiting at the cursor. Switch to Backlog for the exact count over time. DOM updates can precede screen paint.'
 const scenario = {
@@ -12,6 +13,7 @@ const scenario = {
   server:'The server held 24 deltas, then sent them with the next one.',
   ui:'The app received text steadily but held 24 deltas before updating the DOM.',
   stories:'One local stories260K run fed two elements in Chromium. “Per delta” appended each piece immediately. “Per frame” grouped arrivals until the next animation frame. Switch policies to compare the same instant. Speed changes replay only. All timings are rounded to milliseconds.',
+  trials:'Twelve CPU runs generated the same 256 pieces. Each miniature shows its per-frame queue on the same time and height scales. At 14 ms compare trials 1 and 5, then switch write policies within either trial. Only the two policies within one trial share the same arrivals.',
   live:'This browser appended synthetic text in batches of 12 code points.'
 }
 const importHelp = 'Import a single trace into either row, or a receipt-commit JSON file into either row to replace both.'
@@ -65,9 +67,9 @@ function chart(t, i, w, h, interactive = false) {
 }
 
 const queueInk = '#075f55'
-let queueHeight
+let queueHeight, queueScale
 function queueY(n, h) {
-  return h - 26 - (h - 36) * n / (paired.peak || 1)
+  return h - 26 - (h - 36) * n / queueScale
 }
 
 function queueChart(w, h, interactive = false) {
@@ -80,7 +82,7 @@ function queueChart(w, h, interactive = false) {
   path += `H${w-10}`
   let out = axis(w,h) + `<path d="${path}" fill="${queueInk}" fill-opacity=".12" stroke="${queueInk}" stroke-width="1.8"/>`
   if (paired.peak) {
-    out += `<circle cx="${xAt(paired.at,w)}" cy="10" r="4.5" fill="${queueInk}" stroke="#f6f5ef" stroke-width="1.5"/>`
+    out += `<circle cx="${xAt(paired.at,w)}" cy="${queueY(paired.peak,h)}" r="4.5" fill="${queueInk}" stroke="#f6f5ef" stroke-width="1.5"/>`
   }
   if (interactive) {
     out += `<g id="queueCursor">
@@ -164,6 +166,11 @@ function show(position) {
   const current = paired?.snapshot(position)
   if (paired) {
     const {waitingCodePoints:waiting,oldestWaitMs} = current
+    if (!$('trialPanel').hidden) {
+      const run = study.runs[trialIndex].frame
+      $('trialGrid').style.setProperty('--moment',100*position/duration+'%')
+      $('trialPeak').textContent = `Trial ${trialIndex+1} · ${run.backlogAt(position)} queued at ${ms(position)} · peak ${run.peak}`
+    }
     $('reportTime').textContent = 'Snapshot at '+ms(snapshotTime(position))
     const quantity = number.format(waiting) + (waiting === 1 ? ' code point waiting' : ' code points waiting')
     $('queue').textContent = quantity
@@ -234,24 +241,59 @@ function loadPair(analysis, source = 'custom', position) {
   render(position)
 }
 
+// All miniatures describe the measured frame policy, even when inspecting
+// the immediate writes. Share both axes so the shapes remain comparable.
+function prepareStudy() {
+  const runs = expandTrials(window.stories.immediate.received,window.storyTrials)
+    .map(run=>({immediate:analyzePair(run.immediate),frame:analyzePair(run.frame)}))
+  const end = Math.max(...runs.map(run=>run.frame.traces[1].end))
+  const peak = Math.max(...runs.map(run=>run.frame.peak))
+  for (const [index,{frame}] of runs.entries()) {
+    const label = document.createElement('label')
+    const number = index+1
+    const path = frame.steps.map(([ms,count])=>'H'+ms+'V'+(30-28*count/peak).toFixed(2)).join('')
+    label.innerHTML = `<input type="radio" name="trial" value="${number}"
+      aria-label="Trial ${number}, per-frame peak ${frame.peak} code points">
+      <span><i><svg aria-hidden="true" viewBox="0 0 ${end} 32" preserveAspectRatio="none">
+        <path d="M0 30${path}H${end}" fill="currentColor" fill-opacity=".2" stroke="currentColor" vector-effect="non-scaling-stroke"/>
+      </svg></i>${String(number).padStart(2,'0')}</span>`
+    label.querySelector('input').onchange = () => {
+      trialIndex = index
+      showModel(modelPolicy)
+    }
+    $('trialGrid').append(label)
+  }
+  return {runs,end,peak}
+}
+
 function showModel(policy, initial = false) {
+  const trials = $('recording').value === 'trials'
   modelPolicy = policy
   for (const name of ['immediate','frame']) {
     $(name+'Policy').setAttribute('aria-pressed',String(name === policy))
   }
   if (initial) {
-    viewMode = 'flow'
+    trialIndex = 0
+    viewMode = trials ? 'backlog' : 'flow'
     $('speed').value = '0.05'
-  } else revision++ // A policy change supersedes any pending file import.
+  } else revision++ // Changing trial or policy supersedes a pending import.
+  if (trials) {
+    study ??= prepareStudy()
+    const run = study.runs[trialIndex]
+    $('trialGrid').querySelectorAll('input')[trialIndex].checked = true
+    return loadPair(run[policy],'trials',initial ? 14 : +$('time').value)
+  }
   loadPair(analyzePair(window.stories[policy]),'stories',initial ? 50 : +$('time').value)
 }
 
 function report() {
   const [a,b] = traces
   const selected = $('recording').value
-  if (paired && selected === 'stories') {
+  if (paired && (selected === 'stories' || selected === 'trials')) {
     const policy = modelPolicy === 'frame' ? 'Per frame' : 'Per delta'
-    return `stories260K on CPU · ${a.events.length} arrivals.\n${policy} · ${b.events.length} writes · ${ms(paired.p95)} p95 wait.`
+    const title = selected === 'trials' ? `Trial ${trialIndex+1} of ${study.runs.length} · stories260K on CPU.`
+      : `stories260K on CPU · ${a.events.length} arrivals.`
+    return `${title}\n${policy} · ${b.events.length} writes · ${ms(paired.p95)} p95 wait.`
   }
   if (paired && Object.hasOwn(window.loopback,selected)) {
     return `The longest gap was ${ms(a.gap)} at receipt and ${ms(b.gap)} at the DOM. The p95 UI wait was ${ms(paired.p95)}.`
@@ -306,9 +348,15 @@ function render(position) {
   if ($('posterDialog').open) $('posterDialog').close()
   stop()
   duration = Math.max(1, ...traces.map(t => t.end))
+  queueScale = paired?.peak || 1
   const model = $('recording').value === 'stories'
-  $('modelControls').hidden = !model
-  if (model) {
+  const trials = $('recording').value === 'trials'
+  $('trialPanel').hidden = !trials
+  $('modelControls').hidden = !model && !trials
+  if (trials) {
+    duration = study.end
+    queueScale = study.peak
+  } else if (model) {
     // The immediate element finished first. Keep both axes aligned through
     // the final frame so a policy change never moves the same receipt.
     duration = Math.max(...Object.values(window.stories).map(run => run.committed.at(-1)[0]))
@@ -580,7 +628,7 @@ window.onresize = draw
 function chooseRecording() {
   revision++
   const source = $('recording').value
-  if (source === 'stories') return showModel('frame',true)
+  if (source === 'stories' || source === 'trials') return showModel('frame',true)
   if (Object.hasOwn(window.loopback,source)) return loadPair(analyzePair(window.loopback[source]),source)
   paired = null
   $('help').textContent = demoHelp + ' ' + importHelp

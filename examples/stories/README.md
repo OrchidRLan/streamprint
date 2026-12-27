@@ -44,6 +44,21 @@ The blue triangle marks the last receipt. Each orange dot marks a DOM write. All
 
 Every trial used a fresh page, decoder cache and loopback server in the same Node and Chromium processes. Both DOM outputs matched the reference in all 12 trials. We retained the first trial and every subsequent trial in order. Runtime warm-up and scheduling may affect delivery. This series cannot isolate their effects.
 
+### Compare the trials in the viewer
+
+In the [offline viewer](../../README.md#try-it-offline), select **CPU trials**. The clock opens at 14 ms. Click a miniature or use the arrow keys with a trial focused. Switching pauses replay and preserves the clock, speed and write policy.
+
+![Trial 5 at 14 ms. All 198 received code points are still waiting for the first frame. The twelve small plots show frame queues on a shared scale.](explorer.png)
+
+| Per-frame queue | At 13 ms | At 14 ms | At 15 ms | First DOM write |
+| --- | ---: | ---: | ---: | ---: |
+| Trial 01 | 116 | 0 | 0 | 14 ms |
+| Trial 05 | 186 | 198 | 0 | 15 ms |
+
+Trial 01 wrote its first 118 code points at 14 ms. Trial 05 waited one more millisecond for its first write. Switch to **Per delta** to see the same trial’s immediate writes. The miniatures always show per-frame queues. The large chart follows your selected policy. Every backlog plot uses the same 98 ms clock and 198 code point scale.
+
+**Save pair** exports the selected policy’s original timing data. Past that policy’s final write, **Save report** uses its last recorded instant. All runs produced the same ordered sequence of pieces. Arrival times differ between trials and match exactly across policies within a trial.
+
 ### Recompute from the recordings
 
 The [24 timing records](trials.ndjson) are standard pairs, one JSON object per line. Each trial occupies two lines, per delta followed by per frame. Node.js 22 or newer can reproduce the table and chart without model files, a browser or an npm install.
@@ -55,11 +70,11 @@ mkdir -p .local
 node tools/stories/summary.js examples/stories/trials.ndjson --svg > .local/trials.svg
 ```
 
-To inspect trial 5 in the offline viewer, import the resulting JSON file into either row. On macOS or Linux, extract its per-frame record with the following command.
+To check the exported trial 05 frame recording independently, extract its original row on macOS or Linux.
 
 ```sh
 sed -n '10p' examples/stories/trials.ndjson > .local/trial-5.json
-node report.js .local/trial-5.json
+node report.js .local/trial-5.json --at-ms 14
 ```
 
 ## Reproduce with a real CPU model
