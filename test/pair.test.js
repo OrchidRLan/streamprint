@@ -10,6 +10,16 @@ const createStreamprint = runInNewContext(recorder + '\n;createStreamprint')
 const {analyzePair, plotSteps} = metrics
 const pair = (received, committed) => ({version:1,kind:'receipt-commit',received,committed})
 
+test('a text position identifies a single event even when several have the same timestamp', () => {
+  const [app,dom] = analyzePair(pair([[5,1],[5,2],[5,3]],[[5,4],[5,2]])).traces
+  assert.deepEqual(Array.from({length:6},(_,i)=>app.batchSizeAtOffset(i)),[1,2,2,3,3,3])
+  assert.deepEqual(Array.from({length:6},(_,i)=>dom.batchSizeAtOffset(i)),[4,4,4,4,2,2])
+  for (const i of [-1,0.5,6,NaN]) assert.equal(app.batchSizeAtOffset(i),undefined)
+  const huge = metrics.summarize({version:1,events:Array(50000).fill([5,10000000])})
+  assert.equal(huge.batchSizeAtOffset(499999999999),10000000)
+  assert.equal(huge.batchSizeAtOffset(500000000000),undefined)
+})
+
 test('recording counts Unicode code points and stores only times and lengths', () => {
   let now = 100
   const r = createStreamprint(() => now)

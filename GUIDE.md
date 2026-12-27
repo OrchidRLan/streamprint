@@ -14,6 +14,8 @@ Unzip [the download](https://github.com/OrchidRLan/streamprint/raw/refs/heads/ma
 
 **Try Compare clocks.** Follow one code point from server write to app receipt to DOM write in [four recorded experiments](examples/stages#try-the-clock-comparison). Start at position 13 and switch from **Reader hold** to **UI hold**. The long pause moves from before receipt to after it. Use **−** and **+** to step through text that arrived in the same millisecond.
 
+**Read the batch size.** Each × counts the code points in the event carrying that position. At 13 in **UI hold**, **App ×1** and **DOM ×25** mean the app received one code point and appended it together with 24 others. Step past 37 to see the next write return to **DOM ×1**. Separate events at the same millisecond keep their own counts.
+
 **See one frame make a difference.** Choose **CPU frame** in the same dialog. At position 312 the text waited 18 ms for a DOM write. Step back once. The app received position 311 in the same millisecond and wrote it immediately. Switch to **CPU delta** to see both positions written on arrival. [Explore the measured boundary](examples/stories/aligned#verify-the-boundary-offline).
 
 **Bring two files.** In **Compare clocks**, click **Open 2 files** and select [a server write trace and a browser receipt-commit pair](examples/stages#open-your-own-files) from the same response. Both files stay on your device.

@@ -5,6 +5,7 @@ function setupClocks() {
   const slider = $('clockPoint')
   const plot = $('clockFlow')
   const recordings = window.stages
+  const trackNames = ['Server','App','DOM']
   const stories = {
     steady:'The server sent each delta as scheduled. The app wrote it immediately.',
     server:'The server held 24 deltas and sent them with the next one.',
@@ -27,7 +28,7 @@ function setupClocks() {
     const end = Math.max(last.serverElapsedMs,last.receiptElapsedMs+last.uiWaitMs)
     const unit = end < 100 ? 2 : end < 1000 ? 10 : 100
     const span = Math.max(1,Math.ceil(end/unit))*unit
-    return {points,aligned,span}
+    return {points,aligned,span,tracks:[writer,...pair.traces]}
   }
   // Share position and scale only within one experiment. The separate
   // CPU recording has a different text length and a much shorter span.
@@ -52,13 +53,15 @@ function setupClocks() {
     const w = plot.clientWidth, h = plot.clientHeight
     if (!w || !h) return
     const {span} = active
-    const left = w < 420 ? 51 : 76, right = w-9
+    // Reserve a stable label width as the selected event changes. A
+    // single event carries at most 10,000,000 code points.
+    const digits = Math.min(8,slider.max.length)
+    const left = 12+('Server ×'.length+digits)*(w < 420 ? 7 : 8), right = w-9
     const y = h < 100 ? [9,Math.round((h-15)/2),h-24] : [17,Math.round((h-18)/2),h-35]
     const x = time => +(left+(right-left)*time/span).toFixed(2)
-    const head = ['Server','App','DOM']
     const inks = ['#a6ebcd','#77b6ff','#ff9669']
     const tracks = y.map((v,i)=>`<path d="M${left} ${v}H${right}" stroke="#43516a"/>
-      <text x="0" y="${v+4}" fill="${inks[i]}">${head[i]}</text>`).join('')
+      <text id="batchSize${i}" x="0" y="${v+4}" fill="${inks[i]}"></text>`).join('')
     function link(a,b,i) {
       const mid = (y[i]+y[i+1])/2
       return `M${a} ${y[i]}C${a} ${mid} ${b} ${mid} ${b} ${y[i+1]}`
@@ -95,7 +98,10 @@ function setupClocks() {
     $('stageWait').textContent = ms(uiWaitMs)
     $('prevPoint').setAttribute('aria-disabled',String(point===1))
     $('nextPoint').setAttribute('aria-disabled',String(point===+slider.max))
-    const detail = `${point} of ${slider.max}. Server elapsed ${ms(serverElapsedMs)}, app elapsed ${ms(receiptElapsedMs)}, receipt shift ${shift}, UI wait ${ms(uiWaitMs)}.`
+    const sizes = active.tracks.map(track=>track.batchSizeAtOffset(point-1))
+    sizes.forEach((n,i)=>{ $('batchSize'+i).textContent = trackNames[i]+' ×'+n })
+    const detail = `${point} of ${slider.max}. Server elapsed ${ms(serverElapsedMs)}, app elapsed ${ms(receiptElapsedMs)}, receipt shift ${shift}, UI wait ${ms(uiWaitMs)}. `+
+      `Batch sizes in code points. Server ${sizes[0]}, app ${sizes[1]}, DOM ${sizes[2]}.`
     slider.setAttribute('aria-valuetext',detail)
     const coverage = active.points.length < +slider.max ? '128 sampled positions. ' : ''
     plot.setAttribute('aria-label','Server write to app receipt to DOM write. '+coverage+'Selected code point '+detail)

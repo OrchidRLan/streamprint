@@ -21,6 +21,8 @@ Open the [offline viewer](../../README.md#try-it-offline) and click **Compare cl
 
 Switch to **UI hold** without moving the slider. The line now stretches between app receipt and DOM write. Switch back to **Reader hold** and step from 13 to 36. Those 24 code points reached the app in the same millisecond. The server elapsed time changes at every step.
 
+**Which stage grouped the text?** Read the numbers beside the chart. Each × counts the code points in the single event that carried the selected position. At position 13 in **Server hold**, **Server ×25** means one write contained 25 code points. In **UI hold** the 25 moves to the DOM. In **Reader hold**, 24 callbacks shared one timestamp but each carried just one code point. The middle label stays **App ×1**.
+
 Use the slider, arrow keys or **−** and **+** to move by text position. **SVG** exports the [shift and UI wait chart](#compare-two-clocks) for the selected recording and position. Escape closes the comparison and leaves playback paused at the original time.
 
 ### Open your own files

@@ -29,6 +29,20 @@ async function checkClocks(page,touch) {
     assert.equal(await dialog.locator('#stageFocus circle').count(),3)
     assert(!await dialog.locator('path[d*="NaN"]').count())
   }
+  const sizes = async (server,app,dom) => {
+    const labels = dialog.locator('#clockFlow text')
+    assert.deepEqual((await labels.allTextContents()).slice(0,3),
+      [`Server ×${server}`,`App ×${app}`,`DOM ×${dom}`])
+    const detail = `Batch sizes in code points. Server ${server}, app ${app}, DOM ${dom}.`
+    assert((await slider.getAttribute('aria-valuetext')).endsWith(detail))
+    assert((await page.getAttribute('#clockFlow','aria-label')).endsWith(detail))
+    // Keep the longest label clear of the first mark at every width.
+    const gap = await labels.evaluateAll(els=>{
+      const start = els[3].getBoundingClientRect().left
+      return start-Math.max(...els.slice(0,3).map(el=>el.getBoundingClientRect().right))
+    })
+    assert(gap>=4,`Overlapping clock labels (${gap}px)`)
+  }
   const checkSvg = async expected => {
     const [download] = await Promise.all([page.waitForEvent('download'),activate(page.locator('#saveAlignment'))])
     assert.equal(download.suggestedFilename(),'streamprint-alignment.svg')
@@ -47,6 +61,7 @@ async function checkClocks(page,touch) {
   assert.equal(await modes.count(),6)
   assert(await modes.nth(2).isChecked())
   await values(13,['410 ms','1,212 ms','+802 ms','0 ms'])
+  await sizes(1,1,1)
   const appX = () => page.locator('#stageFocus circle').nth(1).getAttribute('cx')
   const firstX = await appX()
   await saved('reader',13)
@@ -55,10 +70,14 @@ async function checkClocks(page,touch) {
   assert.equal(await appX(),firstX)
   await slider.press('ArrowLeft')
   await values(13,['410 ms','1,212 ms','+802 ms','0 ms'])
+  await modes.nth(1).check()
+  await sizes(25,1,1)
+  await modes.nth(2).check()
   if (touch) await modes.nth(3).tap()
   else await modes.nth(2).press('ArrowRight')
   assert(await modes.nth(3).isChecked())
   await values(13,['408 ms','409 ms','+1 ms','814 ms'])
+  await sizes(1,1,25)
   await saved('ui',13)
   await slider.press('End')
   assert(await page.isDisabled('#nextPoint'))
@@ -85,6 +104,7 @@ async function checkClocks(page,touch) {
   await frame.check()
   await fits()
   await values(312,['44 ms','43 ms','-1 ms','18 ms'],565)
+  await sizes(2,2,87)
   assert.match(await page.getAttribute('#clockFlow','aria-label'),/128 sampled positions/)
   const common = await serverAndApp()
   await checkSvg(await readFile(path('shift.svg')))
@@ -92,12 +112,14 @@ async function checkClocks(page,touch) {
   else await frame.press('ArrowRight')
   assert(await delta.isChecked())
   await values(312,['44 ms','43 ms','-1 ms','0 ms'],565)
+  await sizes(2,2,2)
   assert.deepEqual(await serverAndApp(),common)
   await checkSvg(execFileSync(process.execPath,[resolve(__dirname,'../align.js'),
     path('server-writes.json'),path('immediate.json'),'--svg','--point','312'],{timeout:10000}))
   await slider.press('ArrowLeft')
   await frame.check()
   await values(311,['43 ms','43 ms','0 ms','0 ms'],565)
+  await sizes(2,2,100)
   assert.equal(await appX(),common[1])
   if (touch) await page.setViewportSize(viewport)
   await fits()
@@ -126,6 +148,7 @@ async function checkClocks(page,touch) {
   await fits()
   assert.equal(await page.textContent('#stageStory'),'256 server writes · 256 receipts · 7 DOM writes')
   await values(312,['44 ms','43 ms','-1 ms','18 ms'],565)
+  await sizes(2,2,87)
   await checkSvg(await readFile(path('shift.svg')))
   await activate(page.locator('#prevPoint'))
   await values(311,['43 ms','43 ms','0 ms','0 ms'],565)
@@ -172,6 +195,7 @@ async function checkClocks(page,touch) {
     await load([server(last),browser(first,last)])
     await page.waitForFunction(()=>document.getElementById('clockPoint').max==='500000000000')
     await values(499990000001,['86,400,000 ms','0 ms','-86,400,000 ms','86,400,000 ms'],500000000000)
+    await sizes(10000000,10000000,10000000)
     await slider.press('ArrowLeft')
     await values(499990000000,['0 ms','0 ms','0 ms','0 ms'],500000000000)
     assert((await page.locator('#clockFlow').innerHTML()).length<30000)

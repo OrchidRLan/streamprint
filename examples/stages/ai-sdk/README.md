@@ -17,6 +17,8 @@ These were two separate requests. The shared 1,259 ms value was a coincidence. M
 
 ## Verify the observation offline
 
+Open **Compare clocks → Server hold** in the [offline viewer](../../../README.md#try-it-offline). At position 13, **Server ×25** shows how many code points shared that write. Now choose **Open 2 files**, select this folder’s [server-writes.json](server-writes.json) and [server.json](server.json) together, and move to position 13. The SDK run shows **Server ×1**. Step through position 37. Both recordings show **App ×1** for each callback.
+
 From the repository root, run the following with Node.js 22 or later. No installed packages, model or network are needed to check the saved data.
 
 ```sh

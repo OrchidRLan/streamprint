@@ -20,17 +20,21 @@ function summarize(trace) {
     const chunks = arrivalsAt(events,timeMs)
     return {chunks,codePoints:chunks ? ends[chunks-1] : 0,lastMs:chunks ? events[chunks-1][0] : null}
   }
-  // Locate a zero-based text offset, including partial chunk boundaries.
-  function timeAtOffset(offset) {
+  // Locate an event by zero-based text offset. Multiple events can share
+  // a timestamp, so the timestamp alone cannot recover the batch size.
+  function eventAtOffset(offset) {
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset >= total) return
     let left = 0, right = ends.length
     while (left < right) {
       const mid = (left + right) >>> 1
       if (ends[mid] <= offset) left = mid + 1
       else right = mid
     }
-    return events[left]?.[0]
+    return events[left]
   }
-  return {events,first:events[0][0],end:previous,total,gap,from,through,timeAtOffset}
+  const timeAtOffset = offset => eventAtOffset(offset)?.[0]
+  const batchSizeAtOffset = offset => eventAtOffset(offset)?.[1]
+  return {events,first:events[0][0],end:previous,total,gap,from,through,timeAtOffset,batchSizeAtOffset}
 }
 
 // Upper bound includes every event in a burst at the cursor's timestamp.

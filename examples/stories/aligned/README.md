@@ -15,9 +15,11 @@ The orange bars show the wait between app receipt and DOM write. At 45 ms, 313 c
 
 ## Verify the boundary offline
 
-In the [offline viewer](../../../README.md#try-it-offline), click **Compare clocks** → **CPU frame**. This opens at position 312. Press **−** to move to 311. The app marker stays at 43 ms and the highlighted line straightens. Return to 312 and switch between **CPU frame** and **CPU delta**. Both use the same server writes, app receipts and 120 ms axis. Only the DOM timing changes.
+In the [offline viewer](../../../README.md#try-it-offline), click **Compare clocks** → **CPU frame**. This opens at position 312. Press **−** to move to 311. The app marker stays at 43 ms and the highlighted line straightens. The DOM label changes from **×87** to **×100**. Each number counts the code points written in the batch containing that position.
 
-![CPU frame at position 312. The highlighted path bends right from the app to the DOM. The selected position waited 18 milliseconds.](explorer.png)
+Return to 312 and switch between **CPU frame** and **CPU delta**. Both use the same server writes, app receipts and 120 ms axis. Under **CPU delta**, all three labels read **×2** because the app appended that two-code-point piece immediately.
+
+![CPU frame at position 312. The app received two code points and appended them in a batch of 87 after 18 milliseconds.](explorer.png)
 
 Choose **SVG** in **CPU frame** at 312 to reproduce [the chart above](shift.svg). To verify the importer too, choose **Open 2 files** and select [server-writes.json](server-writes.json) and [frame.json](frame.json) together. Use files from this folder. The [earlier CPU example](../frame.json) has the same 565 code points and different timings. Checking text length alone cannot tell those requests apart.
 
