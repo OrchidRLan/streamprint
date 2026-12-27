@@ -77,6 +77,10 @@ sed -n '10p' examples/stories/trials.ndjson > .local/trial-5.json
 node report.js .local/trial-5.json --at-ms 14
 ```
 
+## Trace one response from the server
+
+In a [separate run with server instrumentation](aligned), the browser received code points 311 and 312 in the same millisecond. One went into the third frame batch. The other waited 18 ms for the fourth. You can inspect this boundary offline using the server and app recordings from that request.
+
 ## Reproduce with a real CPU model
 
 The lab uses [Andrej Karpathy’s stories260K checkpoint and 512-piece vocabulary](https://huggingface.co/karpathy/tinyllamas/tree/0bd21da7698eaf29a0d7de3992de8a46ef624add/stories260K), trained on [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories). The [model repository](https://huggingface.co/karpathy/tinyllamas) lists the MIT license. Weights and tokenizer data stay outside Git.
@@ -99,7 +103,9 @@ node tools/stories/run.js
 node tools/stories/run.js --repeat 12
 ```
 
-Each invocation creates a fresh `.local/stories/run-*` directory. A single trial saves two JSON files and two SVGs. With `--repeat N` set to 2–30, the runner saves all measurements in `trials.ndjson`, per-trial statistics and ranges in `summary.json`, and a chart in `trials.svg`. Add `--check` to verify without saving. The ordinary test suite checks the published traces, regenerates both figures and skips live decoding when model data is absent.
+Each invocation creates a fresh `.local/stories/run-*` directory. A single trial saves `server-writes.json` plus a JSON pair and SVG for each DOM policy. For 2–30 trials, `server-writes.ndjson` has one server trace per trial and `trials.ndjson` has two browser pairs per trial in the same order. The runner also saves per-trial statistics and ranges in `summary.json`, and a chart in `trials.svg`. Earlier recordings without server traces still work with the summary tool.
+
+Add `--check` to verify without saving. The ordinary test suite checks the published traces, regenerates the figures and skips live decoding when model data is absent.
 
 ## What was measured
 

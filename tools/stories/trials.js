@@ -58,12 +58,19 @@ function measures(analysis) {
 
 export function summarizeTrials(trials) {
   countTrials(trials.length)
-  const runs = trials.map(({immediate,frame},index)=>{
+  const runs = trials.map(({immediate,frame,writer},index)=>{
     const delta = metrics.analyzePair(immediate)
     const batch = metrics.analyzePair(frame)
     const [input,output] = delta.traces
     if (input.events.length!==steps || input.total!==565)
       throw Error('Expected the complete 256-piece stories260K run.')
+    // The fixed model emits exactly one nonempty piece per SSE write.
+    // Compare lengths only. The two clocks have independent origins.
+    if (writer !== undefined) {
+      const writes = metrics.summarize(writer)
+      if (writes.events.length!==steps || writes.events.some(([,n],i)=>input.events[i][1]!==n))
+        throw Error('Server writes and app receipts must match piece by piece.')
+    }
     if (frame.received.length!==steps || input.events.some(([time,n],i)=>
       frame.received[i][0]!==time || frame.received[i][1]!==n))
       throw Error('Policies must share one receipt timeline.')

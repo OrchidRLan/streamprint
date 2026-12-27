@@ -91,6 +91,8 @@ If you recorded both ends of one response, [align by text position](examples/sta
 node align.js examples/stages/reader-writes.json examples/stages/reader.json --point 13
 ```
 
+For a real CPU inference run, [compare adjacent positions 311 and 312](examples/stories/aligned). Both reached the browser at 45 ms. One made the current DOM batch and the next waited another 18 ms. The [server recorder](#record-server-writes) produces the same timing format in your own app.
+
 ### Inspect one instant
 
 Reproduce the screenshot in a terminal with Node.js 22 or later. These commands use the saved recordings and need no dependencies or network.
@@ -160,6 +162,32 @@ In [this recording](examples/ui-batching.json) the app received 83 updates but w
 </details>
 
 Click or tap any chart to inspect a moment, or use the arrow keys on the timeline for millisecond steps. “Nonempty” adds up the intervals when at least one code point was waiting. Simultaneous receipts and commits are counted together. The chart shows the first peak. On dense traces it retains each pixel column’s first, lowest, highest and last values. The SVG backlog includes every change.
+
+### Record server writes
+
+Import [server-writes.js](server-writes.js) in a Node.js ES module. Create one recorder in each request handler. Pass the visible text to `mark` immediately after the corresponding `res.write` returns. Keep the response's existing backpressure handling.
+
+```js
+import {createWriteRecorder} from './server-writes.js'
+
+export function traceResponse(res) {
+  const writes = createWriteRecorder()
+  return {
+    write(encodedEvent, visibleText) {
+      const ready = res.write(encodedEvent)
+      writes.mark(visibleText)
+      return ready
+    },
+    finish: writes.finish
+  }
+}
+```
+
+Use `write` above for writes carrying visible text. If one write carries several text deltas, pass their concatenation. Exclude protocol framing, tool calls and reasoning. For example, `'雨🚋'` counts as two Unicode code points. Empty strings are ignored. The timestamp measures an application write call. It cannot tell you when bytes reached the socket or the browser.
+
+`mark` returns a recording status, independent of the value returned by `res.write`. It returns false on invalid input, an invalid clock or a recording limit. The stream can keep running. The recorder discards the trace and reports the error at `finish()`. Limits are 50,000 nonempty writes, 10 million code points per write and 24 hours per response. Keep Unicode code points intact across writes.
+
+Call `finish()` once after your application confirms the stream completed successfully. Skip it on disconnect or cutoff. Serialize the result as JSON and [align it with the matching app trace](examples/stages#align-your-own-recordings). The recorder retains times and counts only. It performs no file or network I/O. See the [CPU model server](tools/stories/run.js) for a working example.
 
 ### Instrument an app
 

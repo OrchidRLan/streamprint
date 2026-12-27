@@ -8,6 +8,7 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import metrics from '../shared/metrics.js'
+import {createWriteRecorder} from '../server-writes.js'
 import {compareStreams} from './loopback-print.js'
 import {stageNames,compareStages} from './stage-print.js'
 import {emitMessages} from './messages-fixture.js'
@@ -43,18 +44,18 @@ async function* schedule(res, buffered) {
 }
 
 async function emit(res, buffered, writer) {
-  const start = performance.now()
   const groups = schedule(res,buffered)
   if (sdk) return sdk.emitUIMessage(res,groups)
   if (messages) return emitMessages(res,groups)
   res.writeHead(200, {'Content-Type':'text/event-stream', 'Cache-Control':'no-store'})
   res.flushHeaders()
   for await (const group of groups) {
+    const visible = writer && group.join('')
     res.write(group.map(content =>
       'data: '+JSON.stringify({object:'chat.completion.chunk',choices:[{index:0,delta:{content},finish_reason:null}]})+'\n\n').join(''))
     // One timestamp per application write, regardless of how TCP or Fetch
     // later splits or combines the SSE records. Exclude the final sentinel.
-    if (writer) writer.events.push([Math.round(performance.now()-start),group.length])
+    writer?.mark(visible)
   }
   res.end('data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
 }
@@ -71,7 +72,7 @@ const server = createServer((req,res) => {
   if (mode) {
     if (stages) {
       if (writers.has(mode)) return res.writeHead(409).end()
-      writers.set(mode,{version:1,events:[]})
+      writers.set(mode,createWriteRecorder())
     }
     emit(res,mode === 'server',writers.get(mode)).catch(() => res.destroy())
     return
@@ -134,7 +135,7 @@ async function run() {
       const path = endpoints.includes(mode) ? '/'+mode : '/steady'
       const pair = await page.evaluate(measure, {mode,path,hold,release,text,useSDK,messages})
       if (stages) {
-        rows.push({mode,pair,writer:writers.get(mode)})
+        rows.push({mode,pair,writer:writers.get(mode).finish()})
         continue
       }
       const stats = metrics.analyzePair(pair)

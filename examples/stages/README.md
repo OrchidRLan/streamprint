@@ -65,7 +65,7 @@ node align.js examples/stages/ui-writes.json examples/stages/ui.json --point 13
 
 Use the **same response** in both files. Text must be appended unchanged and in order. Streamprint rejects different totals, but timing data alone cannot detect equal-length edits or two unrelated responses of the same length.
 
-1. Record server text writes as a [single trace](reader-writes.json). Each event holds elapsed milliseconds on the server clock and the number of visible Unicode code points in the write. Exclude SSE framing, JSON syntax and non-text events. See [the local server](../../tools/loopback.js).
+1. Use the [server recorder](../../README.md#record-server-writes) to create a [single trace](reader-writes.json). Each event holds elapsed milliseconds on the server clock and the number of visible Unicode code points in the write. Exclude SSE framing, JSON syntax and non-text events. See [the local server](../../tools/loopback.js).
 2. Supply the app's [receipt and DOM recording](../../README.md#instrument-an-app) as the second file. A single receipt trace also works. In that case the output omits UI wait. Use `-` for either file to read from stdin.
 3. Pick a one-based position with `--point N`. Omit it to select the earliest point with the largest absolute shift or UI wait, whichever is larger. Use `--json` for the selected point, extrema and final shift. Use `--svg` for a single-file chart.
 

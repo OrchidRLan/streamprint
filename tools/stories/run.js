@@ -8,18 +8,21 @@ import {fileURLToPath} from 'node:url'
 import {basename,join} from 'node:path'
 import {chromium} from 'playwright'
 import metrics from '../../shared/metrics.js'
+import {createWriteRecorder} from '../../server-writes.js'
 import {renderDial} from '../../shared/print.js'
 import {directory,expected,loadStories} from './model.js'
 import {printStudy,runOptions,summarizeTrials} from './trials.js'
 import {renderStudy} from './plot.js'
 
-async function stream(res,decode) {
+async function stream(res,decode,writer) {
   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store'})
   res.flushHeaders()
   for (const content of decode()) {
     if (res.destroyed) return
     const record = JSON.stringify({choices:[{index:0,delta:{content}}]})
-    if (!res.write('data: '+record+'\n\n')) await once(res,'drain')
+    const ready = res.write('data: '+record+'\n\n')
+    writer.mark(content)
+    if (!ready) await once(res,'drain')
     await yieldTurn()
   }
   res.end('data: [DONE]\n\n')
@@ -30,7 +33,7 @@ async function localServer(decode) {
   for (const name of ['recorder.js','protocol.js']) {
     scripts.set('/'+name,await readFile(new URL('../../'+name,import.meta.url)))
   }
-  let used = false
+  let writer
   const server = createServer((req,res) => {
     if (req.method !== 'GET') return res.writeHead(405).end()
     if (req.url === '/') {
@@ -39,16 +42,16 @@ async function localServer(decode) {
       return res.end('<!doctype html><pre></pre><pre></pre><script src="/recorder.js"></script>')
     }
     if (scripts.has(req.url)) return res.writeHead(200,{'Content-Type':'text/javascript'}).end(scripts.get(req.url))
-    if (!used && req.url === '/stream') {
-      used = true
-      stream(res,decode).catch(()=>res.destroy())
+    if (!writer && req.url === '/stream') {
+      writer = createWriteRecorder()
+      stream(res,decode,writer).catch(()=>res.destroy())
       return
     }
     res.writeHead(404).end()
   })
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
-  return server
+  return {server,finishWrites:()=>writer.finish()}
 }
 
 // Runs in Chromium. One callback timestamp is shared by both recorders.
@@ -98,12 +101,13 @@ async function measure(expected) {
 }
 
 async function trial(browser,decode) {
-  const server = await localServer(decode)
+  const {server,finishWrites} = await localServer(decode)
   let page
   try {
     page = await browser.newPage()
     await page.goto('http://127.0.0.1:'+server.address().port)
-    return await page.evaluate(measure,expected)
+    const pairs = await page.evaluate(measure,expected)
+    return {...pairs,writer:finishWrites()}
   } finally {
     server.close()
     server.closeAllConnections()
@@ -122,19 +126,23 @@ async function run() {
     await browser.close()
   }
   const study = summarizeTrials(trials)
-  console.log('Verified both DOM outputs against the greedy reference in every trial (256 pieces, 565 code points).')
+  console.log('Verified server writes against app receipts and both DOM outputs against the greedy reference (256 pieces, 565 code points).')
   console.log('Node',process.version,'· Chromium',browser.version())
   printStudy(study)
   if (check) return
   const dir = await mkdtemp(join(fileURLToPath(directory),'run-'))
   if (count===1) {
-    for (const [policy,trace] of Object.entries(trials[0])) {
+    const {writer,...pairs} = trials[0]
+    await writeFile(join(dir,'server-writes.json'),JSON.stringify(writer)+'\n')
+    for (const [policy,trace] of Object.entries(pairs)) {
       await writeFile(join(dir,policy+'.json'),JSON.stringify(trace)+'\n')
       await writeFile(join(dir,policy+'.svg'),renderDial(metrics.analyzePair(trace)))
     }
   } else {
     const lines = trials.flatMap(({immediate,frame})=>[JSON.stringify(immediate),JSON.stringify(frame)])
     await writeFile(join(dir,'trials.ndjson'),lines.join('\n')+'\n')
+    const writes = trials.map(({writer})=>JSON.stringify(writer))
+    await writeFile(join(dir,'server-writes.ndjson'),writes.join('\n')+'\n')
     await writeFile(join(dir,'summary.json'),JSON.stringify(study,null,2)+'\n')
     await writeFile(join(dir,'trials.svg'),renderStudy(trials))
   }

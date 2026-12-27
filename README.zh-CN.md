@@ -181,6 +181,17 @@ node tools/stories/run.js
 
 实验会核对两边最终文字与模型作者的参考输出，只把时间、长度和海报存入 `.local/stories/run-*`。本次按帧合并的等待时间 p95 为 15 ms。两种写法共享浏览器主线程，减少写入次数不一定意味着 CPU 耗时按比例减少。帧率和机器负载也会影响结果。
 
+### 同一毫秒到达，为什么要多等一帧？
+
+在[另一次带服务端记录的推理](examples/stories/aligned)里，第 311 和 312 个码点都在第 45 毫秒到达。按帧合并时，第三次写入刚好写到第 311 个码点。第 312 个要等到第 63 毫秒，才随下一批写入。逐块追加时，这两个码点都在第 45 毫秒写入了 DOM。
+
+```sh
+node align.js examples/stories/aligned/server-writes.json examples/stories/aligned/frame.json --point 311
+node align.js examples/stories/aligned/server-writes.json examples/stories/aligned/frame.json --point 312
+```
+
+单次推理现在会额外生成 `server-writes.json`。连续多轮时，`server-writes.ndjson` 每行记录一轮服务端写入，对应 `trials.ndjson` 中同一轮的两行浏览器记录。请使用同一个目录里的文件做对照。
+
 ### 文字到得更快，为什么排队的反而更多？
 
 另一次实验连续跑了 12 轮，保留了包括首轮在内的[全部记录](examples/stories/trials.ndjson)。第 1 轮和第 5 轮的按帧写入等待时间 p95 都是 15 毫秒。第 1 轮到第 93 毫秒才收完，最多积压 116 个码点。第 5 轮在第 61 毫秒就收完了，最多却积压了 198 个码点。在两帧之间收到的文字越多，下次写入之前就可能积压得越多。
@@ -203,6 +214,7 @@ node tools/stories/run.js --repeat 12
 - **只有浏览器时**，点 **Run UI demo**，当前标签页会逐个接收合成文字，每 12 个码点批量写入一次。保持标签页可见，观察这台设备上的实际计时。
 - **已有两份独立请求的记录时**，分别用 **Import A** 和 **Import B** 载入，比较首次到达和最长停顿。两次独立请求无法计算同一段文字在应用里的等待时间。
 - **测自己的前端**时，参考[记录器示例](README.md#instrument-an-app)，在应用收到文字时调用 `receive`，在实际追加到 DOM 后调用 `commit`。把 `finish()` 的结果保存为 JSON，再用任一导入按钮载入。配对依赖文字顺序，请在 Markdown 重写、替换或删减之前记录。
+- **测自己的 Node.js 服务端**时，每次请求创建一个 [`createWriteRecorder()`](README.md#record-server-writes)。在 `res.write` 返回后、等待 `drain` 之前调用 `mark(visibleText)`。只传本次写出的可见文字。若一次写出多段，先拼接，再标记一次。格式、时钟或长度异常时，`mark` 返回 false，录制失效，响应仍可继续。只在流正常结束后调用 `finish()`，捕获录制错误，成功时把返回值保存为 JSON。
 - **测模型接口**时，[HTTP 探针](README.md#capture-your-own-http-stream)支持 Ollama chat 和 generate、Chat Completions、OpenAI Responses 和 Anthropic Messages。远程服务会收到请求内容，可能产生费用。使用可信的服务地址，并先确认数据保留规则。
 
 如果本机已经启动 Ollama，可以把下面的模型名换成已安装的模型。命令成功后，在离线版用 **Import A** 打开录制。再次采集时换一个新文件名，用 **Import B** 打开第二份。
