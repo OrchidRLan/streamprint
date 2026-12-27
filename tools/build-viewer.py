@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 ARCHIVE = DIST / "streamprint.zip"
 ENTRY = "streamprint.html"
-SCRIPTS = ("examples/pair.js", "metrics.js", "recorder.js", "view.js")
+SCRIPTS = ("examples/pair.js", "shared/metrics.js", "recorder.js", "view.js")
 
 
 def build():

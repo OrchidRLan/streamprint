@@ -2,7 +2,7 @@
 import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
 import {once} from 'node:events'
-import {execFile} from 'node:child_process'
+import {execFile, execFileSync} from 'node:child_process'
 import {promisify} from 'node:util'
 import assert from 'node:assert/strict'
 
@@ -31,6 +31,7 @@ const server = createServer(async (req,res) => {
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const cli = fileURLToPath(new URL('../probe.js', import.meta.url))
+const report = fileURLToPath(new URL('../report.js', import.meta.url))
 const probe = path => run(process.execPath, [cli, 'http://127.0.0.1:'+server.address().port+path,'mock'],{
   timeout: 10000,
   env: {STREAMPRINT_KEY:'PRIVATE_KEY',STREAMPRINT_PROMPT:'PRIVATE_IN'}
@@ -41,7 +42,15 @@ try {
     assert.equal(stderr,'')
     assert(!stdout.includes('PRIVATE'))
     assert.deepEqual(JSON.parse(stdout).events.map(e => e[1]),[n])
-    console.log(path,'PASS')
+    const summary = execFileSync(process.execPath, [report, '-', '--json'], {
+      input:stdout, encoding:'utf8', timeout:10000
+    })
+    assert(!summary.includes('PRIVATE'))
+    const {received} = JSON.parse(summary)
+    assert.equal(received.codePoints,n)
+    assert.equal(received.chunks,1)
+    assert.equal(received.maxGapMs,null)
+    console.log(path,'probe → report PASS')
   }
   await assert.rejects(probe('/malformed'),{stdout:'',stderr:'Malformed stream data\n',code:1})
   console.log('PASS malformed stream redaction')

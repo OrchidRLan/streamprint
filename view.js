@@ -131,8 +131,8 @@ function seek(position) {
   if (position < duration) $('play').textContent = '▶ Resume'
 }
 
-function loadPair(data, demo = false) {
-  paired = analyzePair(data)
+function loadPair(analysis, demo = false) {
+  paired = analysis
   traces = paired.traces
   names = ['App receipt', 'DOM commit']
   $('help').textContent = (demo ? 'This run used synthetic text, flushed every 12 code points. ' : '') + pairHelp
@@ -198,21 +198,19 @@ function render() {
       const request = ++revision
       try {
         if (file.size > 4000000) throw Error('File exceeds 4 MB.')
-        const raw = await file.text()
+        const raw = await file.arrayBuffer()
         if (request !== revision) return
-        const data = JSON.parse(raw)
-        if (data?.kind === 'receipt-commit') return loadPair(data)
-        if (file.size > 2000000) throw Error('Single trace exceeds 2 MB.')
-        const parsed = summarize(data)
+        const {trace, pair} = parseRecording(raw)
+        if (pair) return loadPair(pair)
         paired = null
         $('help').textContent = 'These traces are compared independently. ' + importHelp
-        traces[i] = parsed
-        names[i] = 'Imported · '+number.format(parsed.events.length)+' chunks'
+        traces[i] = trace
+        names[i] = 'Imported · '+number.format(trace.events.length)+' chunks'
         $('error').textContent = ''
         render()
       } catch (err) {
         if (request !== revision) return
-        $('error').textContent = err instanceof SyntaxError ? 'Invalid JSON.' : err.message
+        $('error').textContent = err.message
         e.target.value = ''
       }
     }
@@ -327,7 +325,7 @@ $('run').onclick = async () => {
       }
     }
     $('rows').hidden = false
-    loadPair(recorder.finish(), true)
+    loadPair(analyzePair(recorder.finish()), true)
   } catch (error) {
     $('rows').hidden = false
     $('help').textContent = priorHelp

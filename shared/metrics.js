@@ -114,3 +114,30 @@ function plotSteps(steps, pixels, duration) {
   }
   return reduced
 }
+
+// Both consumers use the same schema checks. Never include a JSON parser's
+// context excerpt in an error, since a trace may contain private metadata.
+function parseRecording(input) {
+  const bytes = input.byteLength
+  if (bytes > 4000000) throw Error('File exceeds 4 MB.')
+  let raw
+  try {
+    raw = new TextDecoder('utf-8', {fatal:true}).decode(input)
+  } catch {
+    throw Error('Invalid UTF-8.')
+  }
+  let data
+  try {
+    data = JSON.parse(raw)
+  } catch {
+    throw Error('Invalid JSON.')
+  }
+  if (data?.kind === 'receipt-commit') return {pair:analyzePair(data)}
+  if (bytes > 2000000) throw Error('Single trace exceeds 2 MB.')
+  return {trace:summarize(data)}
+}
+
+// A classic script works via file://. Node imports the same file as CommonJS.
+if (typeof module !== 'undefined') {
+  module.exports = {summarize, arrivalsAt, plotEvents, analyzePair, plotSteps, parseRecording}
+}

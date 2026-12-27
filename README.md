@@ -4,7 +4,7 @@
 
 Replay two streams side by side, or track a single response from app receipt to DOM update. Scrub to a pause and export a print for a bug report. The viewer runs directly from disk. The optional Node.js probe saves timing and text lengths without saving the prompt, response text, endpoint or API key.
 
-**[Download the offline viewer ↓](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip)** · [Capture a stream](#capture-your-own-http-stream) · [Measure UI delay](#is-text-waiting-inside-the-app)
+**[Download the offline viewer ↓](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip)** · [Capture a stream](#capture-your-own-http-stream) · [Measure UI delay](#is-text-waiting-inside-the-app) · [Check traces in CI](#check-traces-in-ci)
 
 ![A steady blue stream and an orange stream with a one-second pause](examples/preview.png)
 
@@ -77,6 +77,47 @@ Import the files into A and B. Use the full URL for your model server.
 | Chat Completions · `/v1/chat/completions` | `messages` | choice 0 · `delta.content` | `[DONE]` |
 
 Remote endpoints require HTTPS. Only set `STREAMPRINT_KEY` for a trusted remote host. It receives that bearer token and your prompt. Requests may incur provider charges. Set `STREAMPRINT_PROMPT` to override the default rain prompt. Redirects are disabled.
+
+## Check traces in CI
+
+Run the report from the repository with Node.js 22 or later. The included example is offline and uses a recorded browser run with synthetic input.
+
+```sh
+node report.js examples/ui-batching.json --max-gap-ms 50 --max-ui-p95-ms 300
+```
+
+The app received text regularly and held it in batches before updating the DOM. This command deliberately exits with code 1. The last two lines identify which check failed.
+
+```text
+PASS  --max-gap-ms 50 · observed 33 ms
+FAIL  --max-ui-p95-ms 300 · observed 352 ms
+```
+
+Choose limits for your own application. The example values illustrate the distinction between arrival and UI delays. Each limit accepts a nonnegative whole number of milliseconds. Equality passes.
+
+| Limit | Measurement |
+| --- | --- |
+| `--max-first-ms` | Time from recording start to first visible receipt |
+| `--max-gap-ms` | Longest interval between visible receipts |
+| `--max-commit-gap-ms` | Longest interval between DOM writes in a paired recording |
+| `--max-ui-p95-ms` | Paired receipt-to-commit p95 across code points |
+| `--max-ui-wait-ms` | Longest paired receipt-to-commit wait |
+
+Use `-` for stdin and `--json` for a machine-readable summary. For example, to check a saved capture:
+
+```sh
+node report.js - --json --max-first-ms 1000 --max-gap-ms 200 < .local/a.json
+```
+
+The CLI and viewer use [the same metrics](shared/metrics.js). A valid input yields a report on stdout, including when a limit fails. JSON omits event arrays, file names and arbitrary metadata. Review aggregate timings and counts before sharing.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | All requested checks passed, or no limits were supplied (`unchecked`). |
+| 1 | At least one limit was exceeded. |
+| 2 | Bad arguments, unreadable input, or a requested metric was unavailable. |
+
+A single chunk has no gap. Two chunks in one millisecond have a zero gap. Paired limits are unavailable for a single trace. An unavailable check takes precedence over a failed limit and appears as `actualMs: null` in JSON. Invalid input produces a diagnostic on stderr and no report.
 
 ## What the clock measures
 

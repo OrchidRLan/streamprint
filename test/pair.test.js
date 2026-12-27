@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import metrics from '../shared/metrics.js'
 
-const load = name => readFileSync(new URL('../'+name+'.js', import.meta.url), 'utf8')
-const {createStreamprint, analyzePair, plotSteps} = runInNewContext(
-  load('recorder') + '\n' + load('metrics') + '\n;({createStreamprint, analyzePair, plotSteps})')
+const recorder = readFileSync(new URL('../recorder.js',import.meta.url),'utf8')
+const createStreamprint = runInNewContext(recorder + '\n;createStreamprint')
+const {analyzePair, plotSteps} = metrics
 const pair = (received, committed) => ({version:1,kind:'receipt-commit',received,committed})
 
 test('recording counts Unicode code points and stores only times and lengths', () => {

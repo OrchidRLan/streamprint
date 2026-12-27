@@ -75,8 +75,14 @@ async function check(browser, width) {
   assert(!svg.includes('private'))
   assert(await page.evaluate(value => !new DOMParser().parseFromString(value,'image/svg+xml').querySelector('parsererror'),svg))
 
+  await page.locator('input[type=file]').first().setInputFiles({
+    name:'bad.json', mimeType:'application/json',
+    buffer:Buffer.concat([Buffer.from('{"extra":"'),Buffer.from([0xff]),Buffer.from('","version":1,"events":[[1,1]]}')])
+  })
+  await page.getByText('Invalid UTF-8.').waitFor()
+  assert.deepEqual(JSON.parse(await download('#json')),fixture)
   await upload({...fixture,committed:[[10,6]]})
-  await page.waitForSelector('#error:not(:empty)')
+  await page.getByText('Cannot commit text before receipt').waitFor()
   assert.deepEqual(JSON.parse(await download('#json')),fixture)
   await upload({version:1,events:[[100,1],[100,2],[150,3]]})
   await page.waitForSelector('#paired',{state:'hidden'})

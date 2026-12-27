@@ -1,12 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {capture} from '../probe.js'
-import {readFileSync} from 'node:fs'
-import {runInNewContext} from 'node:vm'
+import metrics from '../shared/metrics.js'
 
-// The offline viewer uses a classic script so file:// needs no module server.
-const metrics = readFileSync(new URL('../metrics.js', import.meta.url), 'utf8')
-const {summarize, arrivalsAt, plotEvents} = runInNewContext(metrics + '\n;({summarize, arrivalsAt, plotEvents})', {Math, Array, Number, Error})
+const {summarize, arrivalsAt, plotEvents} = metrics
 
 function split(text){
   return new ReadableStream({start(controller){
