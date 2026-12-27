@@ -12,14 +12,21 @@ function checkTrack(track,batched) {
     throw Error('Expected the 48-delta stage experiment')
 }
 
-export function compareStages(rows) {
+// The first 12 and last 11 code points each have their own event. Keep
+// separate writes distinct even if whole-millisecond timestamps coincide.
+function releaseBurst(track) {
+  const times = track.events.slice(12,-11).map(([ms])=>ms)
+  return {count:times.length,spanMs:times.at(-1)-times[0],timestamps:new Set(times).size}
+}
+
+export function compareStages(rows,{separateWrites=false}={}) {
   if (rows.length !== stageNames.length || rows.some(({mode},i) => mode !== stageNames[i]))
     throw Error('Expected steady, server, reader and UI recordings in order')
   const tracks = []
   const summary = rows.map(({mode,writer,pair}) => {
     const writes = metrics.summarize(writer)
     const {traces:[receipt,commit],p95} = metrics.analyzePair(pair)
-    checkTrack(writes,mode === 'server')
+    checkTrack(writes,mode === 'server' && !separateWrites)
     checkTrack(receipt,false)
     checkTrack(commit,mode === 'ui')
     tracks.push([writes,receipt,commit])
@@ -43,7 +50,12 @@ export function compareStages(rows) {
   const shortest = Math.min(...held)
   if (shortest < 24*32*0.75 || shortest <= 2*Math.max(...regular))
     throw Error('The stage holds were indistinct. Rerun on a less busy host.')
-  return {summary,svg:draw(tracks,summary)}
+  const [server,app] = tracks[1]
+  const burst = {writes:releaseBurst(server),receipts:releaseBurst(app)}
+  if (server.timeAtOffset(12)-server.timeAtOffset(11) !== server.gap ||
+      burst.writes.spanMs*2 >= server.gap)
+    throw Error('Expected a server pause after position 12 followed by a burst.')
+  return {summary,svg:draw(tracks,summary),burst}
 }
 
 function draw(rows,summary) {

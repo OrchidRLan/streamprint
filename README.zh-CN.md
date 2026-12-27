@@ -279,7 +279,11 @@ node tools/loopback.js --ai-sdk
 
 即使看到 `[DONE]`，也要检查 [UI 消息流](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol)的 `finish` 事件。`"finishReason":"length"` 表示输出已截断。如果中转服务直接传入 `"finishReason":{"unified":"length"}`，字段格式也不符合界面协议。两种情况都会让录制失败。若省略停止原因或返回 `other`，读取器会接受已正常结束的流，但无法核实停止原因。
 
-装好 SDK 后，运行 `node tools/ai-sdk/check-finish.js`。模拟模型先返回两次相同的文字，一次正常停止，一次报告达到 token 上限。两次都以 `[DONE]` 结束，只有第一次会生成录制。接着，脚本用 SDK 自带的校验器和串流代码核对 [15 种情况](tools/ai-sdk/check-finish.js)。其中 4 种可生成录制，4 种表示输出未完成，7 种字段格式有误。此项检查无需浏览器，也包含在 `--ai-sdk --check` 中。
+**同一毫秒收到 25 条文字，服务端写了几次？** 运行 `node tools/loopback.js --ai-sdk --stages`，用真实 SDK 序列化合成数据，记录服务端写入、应用接收和 DOM 写入。在[两次独立实验](examples/stages/ai-sdk)里，第 13 到 37 个码点恰好都在浏览器计时的第 1,259 毫秒被接收。左图的服务端只写了一次，右图的服务端写了 25 次。单看接收时间无法还原写入次数。横向表示文字顺序，连线长度不代表网络耗时。
+
+![两次录制都在同一毫秒内触发了 25 次应用接收回调。左边对应一次服务端写入，右边对应 25 次。](examples/stages/ai-sdk/burst.svg)
+
+装好 SDK 后，运行 `node tools/ai-sdk/check-finish.js`。脚本先核对服务端只记录可见文字。模拟模型再返回两次相同的文字，一次正常停止，一次报告达到 token 上限。两次都以 `[DONE]` 结束，只有第一次会生成录制。接着，脚本用 SDK 自带的校验器和串流代码核对 [15 种情况](tools/ai-sdk/check-finish.js)。其中 4 种可生成录制，4 种表示输出未完成，7 种字段格式有误。此项检查无需浏览器，也包含在 `--ai-sdk --check` 中。
 
 要检查 [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) 事件流，运行 `node tools/loopback.js --messages --stages`。本地服务先发送模拟的思考块、签名和心跳，这些事件都不计入服务端的可见文字记录。在 **Server hold** 里，有一次写入包含 25 条 `text_delta`，因此服务端只写了 24 次，浏览器仍收到 48 条文字增量。另可运行 `node tools/check-http.js`，确认达到 token 上限的截断响应不会生成有效录制。两项检查都不连接外部模型接口。
 

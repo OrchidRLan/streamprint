@@ -149,4 +149,6 @@ node tools/loopback.js --stages
 
 Repeat with `node tools/loopback.js --messages --stages` for [Messages](../../README.md#repeat-with-anthropic-messages), or `node tools/loopback.js --responses --stages` for [Responses](../../README.md#check-openai-responses-snapshots). The three fixtures send the same visible text with different surrounding events. Compare each app recording with the writes from its own request.
 
+The [AI SDK experiment](ai-sdk) runs the same schedule through the SDK’s UI serializer. The Node handler issues 25 separate writes when the server hold ends. Compare that burst with the single grouped write in the other three fixtures. In the saved Chat and SDK examples all 25 callbacks landed at the same browser timestamp.
+
 The command prints the four rows and writes eight JSON files plus `comparison.svg` in a new directory under `.local/`. Add `--check` to skip writing files. Timing varies with load. The live check requires the delayed intervals and UI hold p95 to be at least 576 ms and more than twice the largest corresponding control value. The saved example used Node.js 26.10.0 and Playwright 1.62.1 with headless Chromium.

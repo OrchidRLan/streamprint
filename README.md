@@ -136,6 +136,10 @@ The diagram shows one run. Browser scheduling changes the numbers. The receipt c
 
 ### Repeat with Vercel AI SDK
 
+**How many server writes produced 25 arrivals at 1,259 ms?** In [two saved bursts](examples/stages/ai-sdk), one server made a single write and the other made 25. Both browser recordings show exactly the same 25 timestamps.
+
+[![One server write and 25 separate writes produced identical browser timestamps in two controlled runs.](examples/stages/ai-sdk/burst.svg)](examples/stages/ai-sdk)
+
 After installing Playwright and Chromium above, run the same three conditions through the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol).
 
 ```sh
@@ -144,6 +148,8 @@ node tools/loopback.js --ai-sdk
 ```
 
 The [test model](tools/ai-sdk/mock.js) generates synthetic reasoning and text. The pinned `ai@7.1.21` package converts model events through `streamText` and `pipeUIMessageStreamToResponse`. Chromium reads the resulting HTTP stream, appends the text and verifies the exact 48 code points. This tests the SDK serializer and Streamprint reader together. It runs locally without a provider, API key, React or `useChat`. Add `--check` to skip saving files.
+
+For all four conditions, run `node tools/loopback.js --ai-sdk --stages`. This variant uses `toUIMessageStreamResponse` so the Node handler can mark each visible write. It prints the number of writes and distinct receipt timestamps in the burst. [Inspect all four runs](examples/stages/ai-sdk#follow-the-same-sdk-through-four-conditions).
 
 **Can a truncated answer still end with `[DONE]`?** Yes. In a UI `finish` part, `"finishReason":"length"` is valid and signals a cutoff. Passing the provider object `"finishReason":{"unified":"length"}` through a custom relay instead produces a malformed UI part. Streamprint rejects both even if the relay sends the final marker.
 

@@ -3,7 +3,28 @@
 import assert from 'node:assert/strict'
 import {createUIMessageStreamResponse, uiMessageChunkSchema} from 'ai'
 import {captureUIMessage} from '../../protocol.js'
-import {mockResult} from './mock.js'
+import {createWriteRecorder} from '../../server-writes.js'
+import {emitUIMessage,mockResult} from './mock.js'
+
+// Use the write count as a clock. Check the marks against the actual
+// serializer frames including a non-text block and a Unicode burst.
+const chunks = []
+const writer = createWriteRecorder(()=>chunks.length)
+let headers, ended = false
+await emitUIMessage({
+  writeHead(status,fields){assert.equal(status,200); headers = fields},
+  write(bytes){chunks.push(bytes); return true},
+  end(){ended = true}
+},[['A'],['雨','🚋x']],{writer})
+assert(ended)
+const textMarks = chunks.flatMap((chunk,i)=>
+  Buffer.from(chunk).includes('"type":"text-delta"') ? [i+1] : [])
+assert.equal(textMarks.length,3)
+assert.deepEqual(writer.finish().events,textMarks.map((ms,i)=>[ms,[1,1,2][i]]))
+const received = []
+await captureUIMessage(new Response(Buffer.concat(chunks),{headers}),undefined,delta=>received.push(delta))
+assert.deepEqual(received,['A','雨','🚋x'])
+console.log('AI SDK server marks · three visible writes · reasoning and framing excluded')
 
 // Start one layer earlier too. Both the normal and truncated mock responses
 // reach [DONE]. Only the SDK's conversion of the model finish distinguishes them.

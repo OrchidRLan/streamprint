@@ -1,5 +1,6 @@
 // Optional interop lab. Load the SDK only for --ai-sdk and keep its dependency
 // tree separate from the offline viewer, probe, and ordinary browser tests.
+import {once} from 'node:events'
 import {streamText} from 'ai'
 import {MockLanguageModelV3} from 'ai/test'
 
@@ -26,6 +27,23 @@ export function mockResult(groups,unified = 'stop') {
   return streamText({model,prompt:'Local timing fixture',maxRetries:0})
 }
 
-export function emitUIMessage(res,groups) {
-  mockResult(groups).pipeUIMessageStreamToResponse(res,{sendReasoning:true})
+export async function emitUIMessage(res,groups,{writer}={}) {
+  const result = mockResult(groups)
+  if (!writer) return result.pipeUIMessageStreamToResponse(res,{sendReasoning:true})
+
+  // The pinned serializer yields one complete frame per chunk *before*
+  // HTTP. Check that fixture contract here. Fetch can split anywhere.
+  const response = result.toUIMessageStreamResponse({sendReasoning:true})
+  res.writeHead(response.status,Object.fromEntries(response.headers))
+  const decoder = new TextDecoder('utf-8',{fatal:true})
+  for await (const frame of response.body) {
+    if (res.destroyed) return
+    const match = /^data: ([^\r\n]+)\n\n$/.exec(decoder.decode(frame))
+    if (!match) throw Error('Expected one complete SDK frame per serializer chunk.')
+    const part = match[1] === '[DONE]' ? null : JSON.parse(match[1])
+    const ready = res.write(frame)
+    if (part?.type === 'text-delta') writer.mark(part.delta)
+    if (!ready) await once(res,'drain',{signal:AbortSignal.timeout(15000)})
+  }
+  res.end()
 }

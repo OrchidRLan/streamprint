@@ -17,7 +17,7 @@ const text = 'Rain falls on the river. A tram hums across. 🚋 雨'
 const frames = Array.from(text)
 const usage = `Usage: node tools/loopback.js [--responses | --messages | --ai-sdk] [--stages] [--check]
 Default: synthetic Chat Completions over loopback HTTP.
---stages adds a delayed reader and records server writes (except --ai-sdk).
+--stages adds a delayed reader and records server writes.
 --check verifies the experiment without saving recordings.`
 const args = process.argv.slice(2)
 const flags = new Set(args)
@@ -35,7 +35,7 @@ const check = flags.has('--check')
 // Fail before importing optional packages, starting a server or writing
 // recordings. Never fall back to Chat when a protocol name is misspelled.
 if (flags.size !== args.length || args.some(arg=>!allowed.includes(arg)) ||
-    protocols.filter(name=>flags.has(name)).length > 1 || (useSDK && stages)) {
+    protocols.filter(name=>flags.has(name)).length > 1) {
   console.error(usage)
   process.exit(2)
 }
@@ -66,7 +66,7 @@ async function* schedule(res, buffered) {
 
 async function emit(res, buffered, writer) {
   const groups = schedule(res,buffered)
-  if (sdk) return sdk.emitUIMessage(res,groups)
+  if (sdk) return sdk.emitUIMessage(res,groups,{writer})
   if (messages) return emitMessages(res,groups,{writer})
   if (responses) return emitResponses(res,groups,{writer})
   res.writeHead(200, {'Content-Type':'text/event-stream', 'Cache-Control':'no-store'})
@@ -123,12 +123,12 @@ async function measure({mode,path,hold,release,text,useSDK,format}) {
     trace.commit(pending)
     pending = ''
   }
-  let body = response.body
+  let input = response
   let held = false
   if (mode === 'reader') {
     // Delay one raw Fetch block before parsing. Backpressure keeps later
     // blocks in order without blocking the browser's main thread.
-    body = body.pipeThrough(new TransformStream({
+    const delayed = response.body.pipeThrough(new TransformStream({
       async transform(bytes,controller) {
         if (!held && index >= hold) {
           held = true
@@ -137,10 +137,11 @@ async function measure({mode,path,hold,release,text,useSDK,format}) {
         controller.enqueue(bytes)
       }
     }))
+    input = new Response(delayed,{status:response.status,headers:response.headers})
   }
   const wire = useSDK
-    ? await captureUIMessage(response, start, onText)
-    : await capture(body, format, start, onText)
+    ? await captureUIMessage(input, start, onText)
+    : await capture(input.body, format, start, onText)
   if (mode === 'reader' && !held) throw Error('No Fetch block remained for the reader hold')
   if (output.textContent !== text || wire.events.length !== index)
     throw Error('The rendered text or event count changed')
@@ -198,8 +199,13 @@ try {
   const label = useSDK ? 'AI SDK UI' : messages ? 'Messages' : responses ? 'Responses' : 'Chat Completions'
   console.log(`Loopback · ${label} · ${cases.length} conditions · ${check ? 'check only' : 'save recordings'}`)
   const rows = await run()
-  const {summary,svg} = stages ? compareStages(rows) : comparePairs(rows)
+  const {summary,svg,burst} = stages ? compareStages(rows,{separateWrites:useSDK}) : comparePairs(rows)
   console.table(summary)
+  if (burst) {
+    const {writes,receipts} = burst
+    console.log(`Server hold · positions 13–37 · ${writes.count} write${writes.count===1?'':'s'} in ${writes.spanMs} ms` +
+      ` · ${receipts.count} receipts in ${receipts.spanMs} ms (${receipts.timestamps} distinct timestamp${receipts.timestamps===1?'':'s'})`)
+  }
   if (!check) {
     await mkdir('.local',{recursive:true})
     const prefix = useSDK ? 'ai-sdk' : format !== 'sse' ? format : stages ? 'stages' : 'loopback'
