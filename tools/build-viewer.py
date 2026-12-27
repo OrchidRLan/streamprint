@@ -3,6 +3,7 @@ import argparse
 import base64
 import hashlib
 import io
+import json
 from pathlib import Path
 import re
 from zipfile import ZipFile, ZipInfo
@@ -11,7 +12,16 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 ARCHIVE = DIST / "streamprint.zip"
 ENTRY = "streamprint.html"
-SCRIPTS = ("examples/pair.js", "shared/metrics.js", "recorder.js", "view.js")
+SAMPLES = "examples/loopback/samples.js"
+SCRIPTS = ("examples/pair.js", SAMPLES, "shared/metrics.js", "recorder.js", "view.js")
+
+
+def samples():
+    # Classic script so the source viewer can open through file:// as well.
+    directory = ROOT / "examples" / "loopback"
+    pairs = {key: json.loads((directory / f"{key}.json").read_text(encoding="utf-8"))
+             for key in ("steady", "server", "ui")}
+    return "window.loopback=" + json.dumps(pairs, separators=(",", ":")) + "\n"
 
 
 def build():
@@ -54,6 +64,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="verify the tracked ZIP without writing files")
     args = parser.parse_args()
+    sample_path = ROOT / SAMPLES
+    if args.check:
+        if sample_path.read_text(encoding="utf-8") != samples():
+            raise SystemExit("Embedded samples are stale. Run python3 tools/build-viewer.py")
+    else:
+        sample_path.write_text(samples(), encoding="utf-8")
     content = build()
     data = package(content)
     if args.check:

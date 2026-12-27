@@ -1,20 +1,22 @@
 # Streamprint
 
-**Two answers finish 4 ms apart. One stops for a full second.**
+**The longest gap between arrivals was 35 ms. The browser went 846 ms between DOM updates.**
 
 Replay two streams side by side, or track a single response from app receipt to DOM update. Scrub to a pause and export a print for a bug report. The viewer runs directly from disk. The optional Node.js probe saves timing and text lengths without saving the prompt, response text, endpoint or API key.
 
 **[Download the offline viewer ↓](https://github.com/OrchidRLan/streamprint/raw/refs/heads/main/dist/streamprint.zip)** · [Reproduce the experiment](#where-did-the-pause-start) · [Capture a stream](#capture-your-own-http-stream) · [Measure UI delay](#is-text-waiting-inside-the-app) · [Check traces in CI](#check-traces-in-ci)
 
-![A steady blue stream and an orange stream with a one-second pause](examples/preview.png)
+![The UI hold recording at 812 ms. Twelve code points have arrived in the app and are waiting for a DOM update.](examples/preview.png)
 
 ## Try it offline
 
 Unzip the download and open **streamprint.html** in a browser. Everything runs in that one file. You can disconnect from the network. If you cloned the repo, open **index.html** instead.
 
-Press **Replay**. Watch the orange row at about 1.0 s. It goes quiet, then many chunks land together near 2.1 s. Both rows share a millisecond axis. Choose **Jump to gap** to pause at the start of the longest gap, then **Resume** to watch it unfold. The counters include all arrivals at the current millisecond, even if strokes overlap. Stroke heights scale with the square root of Unicode code points and are capped for legibility. When there are more chunks than horizontal pixels, the viewer keeps the largest chunk per pixel column. Metrics and SVG exports use every arrival.
+To reproduce the screenshot, open the **HTTP pair** menu and choose **UI hold**. Click halfway across **Flow**. At 812 ms, 12 code points are waiting. The dark curves connect those arrivals to a later DOM write. Switch to **Backlog** at the same position, then choose **Jump to peak**. Compare **Server hold** at the midpoint. Its queue is empty because the text has yet to arrive.
 
-The included recordings come from two local HTTP fixtures, one sending SSE and one sending NDJSON. Both schedule 120 chunks with 603 code points. B deliberately holds 42 chunks. This illustrates buffering, not a performance comparison between protocols or models.
+For the original two-request comparison, choose **HTTP pair** and press **Replay**. Watch the orange row at about 1.0 s. It goes quiet, then many chunks land together near 2.1 s. Both rows share a millisecond axis. Choose **Jump to gap** to pause at the start of the longest gap, then **Resume** to watch it unfold. The counters include all arrivals at the current millisecond, even if strokes overlap. Stroke heights scale with the square root of Unicode code points and are capped for legibility. When there are more chunks than horizontal pixels, the viewer keeps the largest chunk per pixel column. Metrics and SVG exports use every arrival.
+
+The HTTP pair comes from two local HTTP fixtures, one sending SSE and one sending NDJSON. Both schedule 120 chunks with 603 code points. B deliberately holds 42 chunks. This illustrates buffering, not a performance comparison between protocols or models.
 
 ## Where did the pause start?
 
@@ -22,7 +24,9 @@ Two browser runs stopped updating the DOM for almost exactly the same time. In o
 
 ![Three Chromium runs. The server hold has an 848 ms gap on both tracks. During a UI hold, receipts stay at most 35 ms apart while DOM writes pause for 846 ms.](examples/loopback/comparison.svg)
 
-Read each row from left to right. Blue dots mark app receipts, orange dots mark DOM appends. A line connects the same code point in both tracks.
+Read each row from left to right. Blue dots mark app receipts, orange dots mark DOM appends. A line connects the same code point in both tracks. All three recordings are bundled with the viewer.
+
+**Flow** works on any paired trace. For more than 128 code points, it shows a sample of 128 across text positions and includes the longest wait. Larger dots represent more displayed points at the same millisecond. Identical lines overlap. Counts, latency statistics and the backlog use every event. Paired SVG exports include both views.
 
 - **Server hold.** Both tracks go quiet. At 1,255 ms, 25 code points arrive and reach the DOM within the same recorded millisecond.
 - **UI hold.** The blue dots keep coming. The lines converge on one DOM append. Halfway through that pause the app already has text it could display. The 95th percentile wait is 747 ms.
@@ -61,7 +65,7 @@ In [this recording](examples/ui-batching.json) the app received 83 updates but w
 
 </details>
 
-Click or tap any chart to inspect a moment, or use the arrow keys on the timeline for millisecond steps. “Nonempty” adds up the intervals when at least one code point was waiting. Simultaneous receipts and commits are counted together. The chart shows the first peak. On dense traces it retains each pixel column’s first, lowest, highest and last values. The SVG includes every change.
+Click or tap any chart to inspect a moment, or use the arrow keys on the timeline for millisecond steps. “Nonempty” adds up the intervals when at least one code point was waiting. Simultaneous receipts and commits are counted together. The chart shows the first peak. On dense traces it retains each pixel column’s first, lowest, highest and last values. The SVG backlog includes every change.
 
 ### Instrument an app
 
@@ -196,7 +200,7 @@ python3 tools/build-viewer.py --check  # Compare the published bytes with source
 python3 tools/build-viewer.py          # Rebuild after editing the viewer
 ```
 
-When changing viewer code or demo data, commit the updated `dist/streamprint.zip` with the source. CI rejects stale downloads.
+The builder also regenerates `examples/loopback/samples.js` from the three JSON recordings for direct local playback. Commit changed generated files with their source. CI checks both the recordings and the ZIP.
 
 ### Check the offline viewer
 
@@ -214,7 +218,7 @@ The tests disable networking, exercise three viewport widths, run the UI demo, v
 
 ### Stress-test replay
 
-Run the optional [browser benchmark](tools/replay-bench.cjs) with `node tools/replay-bench.cjs`. It imports two synthetic 50,000-event traces, warms up for five frames, then scrubs for 60 frames. It reports the input handler time and the interval between animation frame callbacks. Compare the same browser, machine and display settings across revisions. Handler time alone misses SVG rasterization costs. Add `--paired` to benchmark the synchronized backlog chart with a simulated 101 ms commit delay.
+Run the optional [browser benchmark](tools/replay-bench.cjs) with `node tools/replay-bench.cjs`. It imports two synthetic 50,000-event traces, warms up for five frames, then scrubs for 60 frames. It reports the input handler time and the interval between animation frame callbacks. Compare the same browser, machine and display settings across revisions. Handler time alone misses SVG rasterization costs. Add `--paired` for Flow or `--paired --backlog` for Backlog. Both use the same simulated 101 ms commit delay.
 
 ## Motivation
 

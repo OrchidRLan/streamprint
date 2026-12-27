@@ -38,23 +38,55 @@ svg{cursor:crosshair}
   #backlog{height:95px}
   #paired:not([hidden]) + #rows svg{height:110px}
 }
+#recording{appearance:none;border:1px solid #a5a69f;border-radius:24px;cursor:pointer;color:#20211e;background:linear-gradient(45deg,transparent 50%,#20211e 51%) right 15px center / 5px 5px no-repeat,linear-gradient(135deg,#20211e 50%,transparent 51%) right 10px center / 5px 5px no-repeat;padding:10px 25px 10px 12px;font:12px ui-monospace,monospace;width:123px}
+#recording:hover{border-color:#222}
+.switch{display:flex;border:1px solid #075f55;border-radius:24px}
+#paired .switch button{border:0;background:transparent}
+#paired .switch button[aria-pressed=true]{background:#075f55;color:white}
+#flow{height:152px}
+svg[hidden]{display:none}
+#queueStats{display:flex;gap:5px 16px;flex-wrap:wrap}
+#queueStats .origin{color:#234ad8}
+#queueStats .target{color:#b83f13}
+@media(max-width:700px){
+  #recording{width:113px;padding:9px 20px 9px 10px;font-size:11px}
+  #paired .switch button{padding:8px 10px}
+  #flow{height:132px}
+}
+@media(max-width:375px){
+  .tools button{padding-inline:7px;font-size:10px}
+  #recording{width:99px;font-size:10px;padding-left:8px;background-position:right 12px center,right 7px center}
+}
 </style>
 <main>
 <header><b>▥ Streamprint</b><span>01 / STREAM TIMING LAB</span></header>
 <h1>Where did it stall?</h1>
 <p id="summary" aria-live="polite"></p>
 <div class="bar"><button id="play">▶ Replay</button><input id="time" type="range" min="0" aria-label="Playback position in milliseconds"><output id="clock" aria-live="off"></output>
-<div class="tools"><button id="reset">HTTP demo</button><button id="run">Run UI demo</button><button id="save">↓ Save SVG</button></div></div>
+<div class="tools"><select id="recording" aria-label="Choose a recording">
+  <option value="http">HTTP pair</option>
+  <optgroup label="Browser recordings">
+    <option value="steady">Steady</option>
+    <option value="server">Server hold</option>
+    <option value="ui">UI hold</option>
+  </optgroup>
+  <option value="live" hidden disabled>Live run</option>
+  <option value="custom" hidden disabled>Imported</option>
+</select><button id="run">Run UI demo</button><button id="save">↓ Save SVG</button></div></div>
 <div id="error" role="alert"></div>
 <div id="experiment" hidden>
   <div><b>RECEIVED · ONE CHARACTER AT A TIME</b><span id="incoming"></span></div>
   <div><b>COMMITTED TO THE DOM · BATCHES OF 12</b><span id="written"></span></div>
 </div>
 <div id="paired" hidden>
-  <strong>DOM backlog</strong>
+  <div class="switch" role="group" aria-label="Paired trace view">
+    <button id="flowTab" aria-pressed="true" aria-controls="flow">Flow</button>
+    <button id="backlogTab" aria-pressed="false" aria-controls="backlog">Backlog</button>
+  </div>
   <span id="queue"></span>
   <button id="peak">Jump to peak</button>
   <button id="json">↓ Save pair</button>
+  <svg id="flow" role="img"></svg>
   <svg id="backlog" role="img"></svg>
   <span id="queueStats"></span>
 </div>
@@ -62,5 +94,5 @@ svg{cursor:crosshair}
 <footer><span>Strokes show chunk size · Dense columns show the largest chunk<br>Shading marks the longest pause between arrivals</span><span>Local only / No uploads</span></footer>
 <p id="help"></p>
 </main>
-<script src="examples/pair.js"></script><script src="shared/metrics.js"></script><script src="recorder.js"></script><script src="view.js"></script>
+<script src="examples/pair.js"></script><script src="examples/loopback/samples.js"></script><script src="shared/metrics.js"></script><script src="recorder.js"></script><script src="view.js"></script>
 </html>

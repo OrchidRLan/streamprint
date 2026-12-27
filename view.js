@@ -4,8 +4,14 @@ const number = new Intl.NumberFormat('en-US')
 const ms = value => value === null ? 'n/a' : number.format(value) + ' ms'
 let traces, names, duration, frame, width
 let paired = null, revision = 0
-const demoHelp = 'The HTTP demo uses the same synthetic text twice. B holds 42 chunks before releasing them. Run the UI demo to measure batching in your browser.'
-const pairHelp = 'The green line rises when text reaches the app (A) and falls when the app appends it to the DOM (B). Tap any chart to inspect that moment. DOM updates can precede screen paint.'
+const demoHelp = 'B holds 42 synthetic chunks before releasing them. Choose Server hold and UI hold from the menu to see how two similar pauses arose at different stages.'
+const pairHelp = 'Each line links a code point’s arrival to its DOM update. Dark lines mark text still waiting at the cursor. Switch to Backlog for the exact count over time. DOM updates can precede screen paint.'
+const scenario = {
+  steady:'The server and app passed through 48 synthetic deltas without a deliberate hold.',
+  server:'The server held 24 deltas, then sent them with the next one.',
+  ui:'The app received text steadily but held 24 deltas before updating the DOM.',
+  live:'This browser appended synthetic text in batches of 12 code points.'
+}
 const importHelp = 'Import a single trace into either row, or a receipt-commit JSON file into either row to replace both.'
 
 function xAt(time, w) {
@@ -83,6 +89,71 @@ function queueChart(w, h, interactive = false) {
   return out
 }
 
+let viewMode = 'flow'
+let flowPaths, activeRange
+function flowLegend() {
+  const total = traces[0].total
+  return paired.flow.length === total
+    ? 'All '+number.format(total)+(total === 1 ? ' code point' : ' code points')
+    : paired.flow.length+' of '+number.format(total)+' code points · Includes longest wait'
+}
+
+function flowChart(w, h, interactive = false) {
+  const top = 15, bottom = h-36, mid = (bottom+top)/2
+  const points = paired.flow
+  const x = time => xAt(time,w).toFixed(2)
+  const paths = points.map(([a,b]) => `M${x(a)} ${top}C${x(a)} ${mid} ${x(b)} ${mid} ${x(b)} ${bottom}`)
+  function dots(track, y) {
+    const groups = new Map()
+    for (const point of points) {
+      const time = point[track]
+      groups.set(time, (groups.get(time)||0)+1)
+    }
+    const scale = w<600 ? .63 : 1
+    return Array.from(groups, ([time,n]) =>
+      `<circle cx="${x(time)}" cy="${y}" r="${(scale*Math.min(9,1.75+1.2*Math.sqrt(n))).toFixed(2)}" fill="${colors[track]}"/>`).join('')
+  }
+  if (interactive) {
+    flowPaths = paths
+    activeRange = null
+  }
+  return axis(w,h) + `
+    <path d="M10 ${top}H${w-10}M10 ${bottom}H${w-10}" stroke="#b7b7ad"/>
+    <path d="${paths.join('')}" fill="none" stroke="${queueInk}" stroke-opacity=".62" stroke-width="${w<600?1:1.7}"/>
+    ${interactive ? '<path id="waitingLinks" fill="none" stroke="#00483e" stroke-width="2.5"/>' : ''}
+    ${dots(0,top)}${dots(1,bottom)}
+    ${interactive ? `<path id="flowCursor" d="M0 0V${h-21}" stroke="#20211e"/>` : ''}`
+}
+
+// Both tracks preserve order. At a given time the pending sample is a
+// contiguous slice between the commit and receipt boundaries.
+function showFlow(position, x) {
+  $('flowCursor').setAttribute('transform', 'translate('+x+' 0)')
+  const first = arrivalsAt(paired.flow, position, 1)
+  const last = arrivalsAt(paired.flow, position)
+  if (activeRange && activeRange[0] === first && activeRange[1] === last) return
+  $('waitingLinks').setAttribute('d', flowPaths.slice(first,last).join(''))
+  activeRange = [first,last]
+}
+
+function drawDetail() {
+  const flow = viewMode === 'flow'
+  $('flowTab').setAttribute('aria-pressed', String(flow))
+  $('backlogTab').setAttribute('aria-pressed', String(!flow))
+  $('flow').toggleAttribute('hidden', !flow)
+  $('backlog').toggleAttribute('hidden', flow)
+  if (flow) {
+    $('flow').innerHTML = flowChart(width,$('flow').clientHeight,true)
+    $('flow').setAttribute('aria-label', 'App receipt above, DOM commit below. '+flowLegend()+'. '+report())
+    $('queueStats').innerHTML = `<span><span class="origin">● App receipt</span> → <span class="target">● DOM commit</span></span><span>${flowLegend()}</span>`
+  } else {
+    queueHeight = $('backlog').clientHeight
+    $('backlog').innerHTML = queueChart(width,queueHeight,true)
+    $('queueStats').textContent = queueReport()
+    $('backlog').setAttribute('aria-label', 'Code points waiting for DOM commit. '+queueReport())
+  }
+}
+
 function show(position) {
   $('time').value = position
   $('clock').textContent = ms(position)
@@ -92,8 +163,11 @@ function show(position) {
     const waiting = paired.backlogAt(position)
     const quantity = number.format(waiting) + (waiting === 1 ? ' code point waiting' : ' code points waiting')
     $('queue').textContent = quantity
-    $('queueCursor').setAttribute('transform', 'translate('+x+' 0)')
-    $('queuePoint').setAttribute('cy', queueY(waiting,queueHeight))
+    if (viewMode === 'flow') showFlow(position,x)
+    else {
+      $('queueCursor').setAttribute('transform', 'translate('+x+' 0)')
+      $('queuePoint').setAttribute('cy', queueY(waiting,queueHeight))
+    }
     description += ', '+quantity
   }
   $('time').setAttribute('aria-valuetext', description)
@@ -109,10 +183,7 @@ function draw() {
   if ($('rows').hidden) return
   width = $('rows').clientWidth
   const height = $('plot0').clientHeight
-  if (paired) {
-    queueHeight = $('backlog').clientHeight
-    $('backlog').innerHTML = queueChart(width,queueHeight,true)
-  }
+  if (paired) drawDetail()
   traces.forEach((t, i) => {
     $('plot'+i).innerHTML = chart(t, i, width, height, true)
   })
@@ -131,16 +202,22 @@ function seek(position) {
   if (position < duration) $('play').textContent = '▶ Resume'
 }
 
-function loadPair(analysis, demo = false) {
+function loadPair(analysis, source = 'custom') {
+  $('recording').value = source
+  viewMode = 'flow'
   paired = analysis
   traces = paired.traces
   names = ['App receipt', 'DOM commit']
-  $('help').textContent = (demo ? 'This run used synthetic text, flushed every 12 code points. ' : '') + pairHelp
+  $('help').textContent = (scenario[source] ? scenario[source] + ' ' : '') + pairHelp
   render()
 }
 
 function report() {
   const [a,b] = traces
+  const selected = $('recording').value
+  if (paired && Object.hasOwn(window.loopback,selected)) {
+    return `The longest gap was ${ms(a.gap)} at receipt and ${ms(b.gap)} at the DOM. The p95 UI wait was ${ms(paired.p95)}.`
+  }
   return paired
     ? `At least 95% of code points reached the DOM within ${ms(paired.p95)} of receipt. Longest wait: ${ms(paired.max)}.`
     : a.gap === null || b.gap === null
@@ -161,13 +238,8 @@ function render() {
   $('time').value = duration
   $('paired').hidden = !paired
   $('peak').hidden = !paired?.peak
-  if (paired) {
-    const stats = queueReport()
-    $('queueStats').textContent = stats
-    $('backlog').setAttribute('aria-label', 'Code points waiting for DOM commit. '+stats)
-  } else {
-    $('backlog').replaceChildren()
-  }
+  $('backlog').replaceChildren()
+  $('flow').replaceChildren()
   $('error').textContent = ''
   $('summary').textContent = report()
   $('rows').replaceChildren()
@@ -203,6 +275,7 @@ function render() {
         const {trace, pair} = parseRecording(raw)
         if (pair) return loadPair(pair)
         paired = null
+        $('recording').value = 'custom'
         $('help').textContent = 'These traces are compared independently. ' + importHelp
         traces[i] = trace
         names[i] = 'Imported · '+number.format(trace.events.length)+' chunks'
@@ -245,6 +318,14 @@ function inspect(event) {
 }
 $('rows').onclick = inspect
 $('backlog').onclick = inspect
+$('flow').onclick = inspect
+for (const mode of ['flow','backlog']) {
+  $(mode+'Tab').onclick = () => {
+    viewMode = mode
+    drawDetail()
+    show(+$('time').value)
+  }
+}
 
 function download(name, content, type) {
   const a = document.createElement('a')
@@ -270,7 +351,11 @@ $('save').onclick = () => {
     <text fill="${queueInk}" font-size="18">DOM backlog · Code points waiting · Nonempty for ${ms(paired.nonemptyMs)}</text>
     <g transform="translate(0 15)">${queueChart(1040,130)}</g>
   </g>` : ''
-  const height = paired ? 805 : 630
+  const flowPanel = paired ? `<g transform="translate(40 824)">
+    <text fill="${queueInk}" font-size="16">App receipt → DOM commit · ${flowLegend()}</text>
+    <g transform="translate(0 14)">${flowChart(1040,160)}</g>
+  </g>` : ''
+  const height = paired ? 1030 : 630
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="${height}" viewBox="0 0 1120 ${height}" font-family="monospace">
     <title>Streamprint / ${paired ? 'Receipt to DOM and backlog' : 'Visible chunk arrivals'}</title>
     <desc>${report()}${paired ? ' '+queueReport() : ''}</desc>
@@ -279,12 +364,15 @@ $('save').onclick = () => {
     ${paired ? `<text x="40" y="94" font-size="16">Receipt to DOM · p95 ${ms(paired.p95)} · max ${ms(paired.max)} · peak backlog ${number.format(paired.peak)} code points</text>` : ''}
     ${panels.join('')}
     ${queuePanel}
+    ${flowPanel}
   </svg>`
   download('streamprint.svg', svg, 'image/svg+xml')
 }
 window.onresize = draw
-$('reset').onclick = () => {
+function chooseRecording() {
   revision++
+  const source = $('recording').value
+  if (Object.hasOwn(window.loopback,source)) return loadPair(analyzePair(window.loopback[source]),source)
   paired = null
   $('help').textContent = demoHelp + ' ' + importHelp
   traces = window.samples.map(summarize)
@@ -292,13 +380,15 @@ $('reset').onclick = () => {
   $('error').textContent = ''
   render()
 }
-$('reset').click()
+$('recording').onchange = chooseRecording
+$('recording').value = 'http'
+chooseRecording()
 
 // Synthetic arrivals, real timestamps. Mark a commit after the DOM mutation.
 $('run').onclick = async () => {
   revision++
   stop()
-  const controls = ['play', 'time', 'save', 'reset', 'run'].map($)
+  const controls = ['play', 'time', 'save', 'recording', 'run'].map($)
   controls.forEach(el => el.disabled = true)
   $('paired').hidden = true
   $('rows').hidden = true
@@ -325,7 +415,7 @@ $('run').onclick = async () => {
       }
     }
     $('rows').hidden = false
-    loadPair(analyzePair(recorder.finish()), true)
+    loadPair(analyzePair(recorder.finish()), 'live')
   } catch (error) {
     $('rows').hidden = false
     $('help').textContent = priorHelp

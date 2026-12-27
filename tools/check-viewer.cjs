@@ -37,6 +37,32 @@ async function check(browser, width) {
   }
   const fits = async () => assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   await fits()
+  for (const mode of ['steady','server','ui']) {
+    await page.selectOption('#recording',mode)
+    await fits()
+    const example = await readFile(resolve(__dirname,'../examples/loopback/'+mode+'.json'),'utf8')
+    assert.deepEqual(JSON.parse(await download('#json')),JSON.parse(example))
+    assert.match(await page.getAttribute('#flow','aria-label'), /All 48 code points/)
+    assert(!await page.isVisible('#backlog'))
+    assert(await page.isVisible('#flow'))
+    await page.locator('#flow').click()
+    const waiting = await page.textContent('#queue')
+    if (mode === 'ui') {
+      assert.match(waiting,/^1[12] code points/)
+      assert(await page.getAttribute('#waitingLinks','d'))
+    } else if (mode === 'server') {
+      assert.equal(waiting,'0 code points waiting')
+      assert.equal(await page.getAttribute('#waitingLinks','d'),'')
+    }
+    await page.click('#backlogTab')
+    assert.equal(await page.getAttribute('#backlogTab','aria-pressed'),'true')
+    assert(!await page.isVisible('#flow'))
+    assert(await page.isVisible('#backlog'))
+    assert.equal(await page.textContent('#queue'), waiting)
+    await page.click('#flowTab')
+    assert(!await page.isVisible('#backlog'))
+    assert.equal(await page.textContent('#queue'), waiting)
+  }
   await page.click('#run')
   await page.waitForSelector('#experiment')
   await page.waitForSelector('#paired')
@@ -52,6 +78,8 @@ async function check(browser, width) {
   const fixture = {version:1,kind:'receipt-commit',received:[[10,2],[50,4]],committed:[[90,6]]}
   await upload({...fixture,extra:'private'},1)
   await page.waitForFunction(() => document.getElementById('summary').textContent.includes('80 ms'))
+  assert.equal(await page.inputValue('#recording'),'custom')
+  await page.click('#backlogTab')
   const queue = page.locator('#backlog')
   assert.match(await queue.getAttribute('aria-label'), /Peak 6 at 50 ms .*Nonempty for 80 ms/)
   await queue.click()
@@ -71,7 +99,8 @@ async function check(browser, width) {
   const svg = await download('#save')
   assert.match(svg,/p95 80 ms/)
   assert.match(svg,/DOM backlog .*Nonempty for 80 ms/)
-  assert(!svg.includes('queueCursor'))
+  assert.match(svg,/App receipt → DOM commit · All 6 code points/)
+  assert(!svg.includes('queueCursor') && !svg.includes('waitingLinks'))
   assert(!svg.includes('private'))
   assert(await page.evaluate(value => !new DOMParser().parseFromString(value,'image/svg+xml').querySelector('parsererror'),svg))
 
@@ -95,11 +124,14 @@ async function check(browser, width) {
     await upload({...fixture,received:largest,committed:largest})
     await page.waitForSelector('#paired')
     assert(!await page.isVisible('#peak'))
+    assert.match(await page.getAttribute('#flow','aria-label'),/128 of 500,000,000,000 code points/)
+    assert.equal(await page.locator('#flow circle').count(),2)
+    await page.click('#backlogTab')
     assert.match(await queue.getAttribute('aria-label'), /same millisecond/)
     assert(!await queue.locator('path[d*="NaN"]').count())
     assert.equal(JSON.parse(await download('#json')).committed.length,50000)
   }
-  await page.click('#reset')
+  await page.selectOption('#recording','http')
   await page.click('#play')
   await page.waitForFunction(() => {
     const slider = document.getElementById('time')

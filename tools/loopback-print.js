@@ -4,10 +4,10 @@ import metrics from '../shared/metrics.js'
 
 export function compareStreams(pairs) {
   const rows = ['steady','server','ui'].map(mode => {
-    const {traces:[receipt,commit],p95} = metrics.analyzePair(pairs[mode])
+    const {traces:[receipt,commit],flow,p95} = metrics.analyzePair(pairs[mode])
     if (receipt.total !== 48 || receipt.events.length !== 48 || commit.events.length < 2)
       throw Error('Expected the 48-delta browser experiment')
-    return {receipt,commit,p95}
+    return {receipt,commit,flow,p95}
   })
   const duration = Math.ceil(Math.max(1,...rows.map(r=>r.commit.end))/100)*100
   const x = ms => +(245 + ms*570/duration).toFixed(2)
@@ -21,11 +21,10 @@ export function compareStreams(pairs) {
     return Array.from(counts, ([time,n]) =>
       `<circle cx="${x(time)}" cy="${y}" r="${(1.75+1.2*Math.sqrt(n)).toFixed(2)}" fill="${color}"/>`).join('')
   }
-  function row({receipt,commit,p95},i) {
+  function row({receipt,commit,flow,p95},i) {
     const title = ['Steady','Server hold','UI hold'][i]
-    const ends = commit.events.flatMap(([time,n]) => Array(n).fill(time))
-    const links = receipt.events.map(([t],j) => {
-      const start = x(t), end = x(ends[j])
+    const links = flow.map(([t,u]) => {
+      const start = x(t), end = x(u)
       return `M${start} 28 C${start} 78 ${end} 70 ${end} 120`
     }).join('')
     const values = [receipt.gap,commit.gap,p95]

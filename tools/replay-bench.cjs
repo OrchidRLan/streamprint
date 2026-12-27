@@ -19,7 +19,8 @@ async function run(){
     const fixture={name:'benchmark.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(trace))}
     if(paired){
       await page.locator('input[type=file]').first().setInputFiles(fixture)
-      await page.waitForSelector('#backlog')
+      await page.waitForSelector('#flow')
+      if (process.argv.includes('--backlog')) await page.click('#backlogTab')
     } else for(const i of [0,1]){
       await page.locator('input[type=file]').nth(i).setInputFiles(fixture)
       await page.locator('section').nth(i).getByText(/50000 chunks|50,000 chunks/).first().waitFor()

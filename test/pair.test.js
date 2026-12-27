@@ -80,6 +80,7 @@ test('aggregate delay and pending counts match a per-code-point oracle across ra
     }
     const stats = analyzePair(pair(group(receive),group(commit)))
     const delays = receive.map((t,i) => commit[i]-t).sort((a,b)=>a-b)
+    assert.deepEqual(stats.flow, receive.map((t,i) => [t,commit[i]]))
     assert.equal(stats.p95,delays[37])
     assert.equal(stats.max,delays.at(-1))
     let peak = 0, nonemptyMs = 0
@@ -98,6 +99,8 @@ test('aggregate delay and pending counts match a per-code-point oracle across ra
 test('memory use follows event count, even for a 500 billion code point trace', () => {
   const events = Array.from({length:50000}, (_,i) => [i,10000000])
   const stats = analyzePair(pair(events,events.map(([t,n]) => [t+50000,n])))
+  assert.equal(stats.flow.length,128)
+  assert(stats.flow.every(([a,b]) => b-a === 50000))
   assert.equal(stats.peak,500000000000)
   assert.equal(stats.p95,50000)
 })
@@ -140,4 +143,20 @@ test('the shared UI batching trace reproduces the published print', () => {
   assert.equal(stats.traces[0].end,stats.traces[1].end)
   assert(print.includes(`p95 ${stats.p95} ms · max ${stats.max} ms · peak backlog ${stats.peak} code points`))
   assert(print.includes(`Peak ${stats.peak} at ${stats.at} ms · Nonempty for ${stats.nonemptyMs.toLocaleString('en-US')} ms`))
+})
+
+test('a rare worst wait is visible without distorting sample order or exact p95', () => {
+  const stats = analyzePair(pair([[0,1],[500,10000]],[[500,10001]]))
+  assert.equal(stats.flow.length,128)
+  assert.deepEqual(stats.flow[0],[0,500])
+  assert.deepEqual(stats.flow[1],[500,500])
+  assert.equal(stats.max,500)
+  assert.equal(stats.p95,0)
+})
+
+test('sampling uses code-point offsets, even when receipt and commit splits differ', () => {
+  const stats = analyzePair(pair([[0,128],[5,128]],[[10,64],[20,192]]))
+  const buckets = new Map()
+  for (const link of stats.flow) buckets.set(String(link),(buckets.get(String(link))||0)+1)
+  assert.deepEqual([...buckets],[['0,10',32],['0,20',32],['5,20',64]])
 })

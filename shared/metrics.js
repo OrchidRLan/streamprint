@@ -17,11 +17,11 @@ function summarize(trace) {
 }
 
 // Upper bound includes every event in a burst at the cursor's timestamp.
-function arrivalsAt(events, time) {
+function arrivalsAt(events, time, column = 0) {
   let left = 0, right = events.length
   while (left < right) {
     const mid = (left + right) >>> 1
-    if (events[mid][0] <= time) left = mid + 1
+    if (events[mid][column] <= time) left = mid + 1
     else right = mid
   }
   return left
@@ -54,6 +54,11 @@ function analyzePair(pair) {
   const [a, b] = traces
   if (a.total !== b.total) throw Error('Receipt and commit totals do not match')
   const distribution = new Map()
+  // Sample evenly across text offsets, never by chunk count. Reserve the
+  // longest wait's own interval for that example, even if it is one symbol.
+  const flow = []
+  const count = Math.min(128, a.total)
+  let offset = 0, worstOffset = 0, worst = null
   let i = 0, j = 0, usedA = 0, usedB = 0
   while (i < a.events.length) {
     const [receipt, n] = a.events[i]
@@ -61,12 +66,21 @@ function analyzePair(pair) {
     const delay = commit - receipt
     if (delay < 0) throw Error('Cannot commit text before receipt')
     const size = Math.min(n - usedA, m - usedB)
+    if (!worst || delay > worst[1] - worst[0]) {
+      worstOffset = offset
+      worst = [receipt,commit]
+    }
+    offset += size
+    while (flow.length < count && Math.floor((flow.length+0.5)*a.total/count) < offset) {
+      flow.push([receipt,commit])
+    }
     distribution.set(delay, (distribution.get(delay) || 0) + size)
     usedA += size
     usedB += size
     if (usedA === n) { i++; usedA = 0 }
     if (usedB === m) { j++; usedB = 0 }
   }
+  flow[Math.floor(worstOffset*count/a.total)] = worst
   const delays = [...distribution.keys()].sort((x,y) => x-y)
   let rank = Math.ceil(a.total * 95 / 100)
   const p95 = delays.find(delay => (rank -= distribution.get(delay)) <= 0)
@@ -88,7 +102,7 @@ function analyzePair(pair) {
     if (pending > peak) { peak = pending; at = time }
   }
   const backlogAt = t => steps[arrivalsAt(steps,t)-1]?.[1] ?? 0
-  return {traces, p95, max:delays.at(-1), peak, at, nonemptyMs, steps, backlogAt}
+  return {traces, flow, p95, max:delays.at(-1), peak, at, nonemptyMs, steps, backlogAt}
 }
 
 // Dense step plots need the extrema AND the final state of each pixel
