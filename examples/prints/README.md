@@ -23,6 +23,12 @@ The [two recordings](../loopback) used the same 48 synthetic code points. The pr
 
 ## Replay or regenerate
 
+In the [offline viewer](../../README.md#try-it-offline), choose **UI hold → Poster → Play 4 s**. Compare the halfway view below with **Server hold**. The twelve lines still growing inward show the text waiting for a DOM write.
+
+![Two seconds into UI hold, 24 arrivals are visible on the outer ring and 12 writes on the inner ring.](halfway.png)
+
+**Stop** or a palette change restores the finished print. Press **Play 4 s** again for another pass. The main timeline stays put. **Replay SVG** saves the animation. **SVG** and **PNG** save the completed print even during playback. With reduced motion enabled, the preview says **Motion off** and you can still save a replay. Recordings with zero duration offer stills only.
+
 The SVGs play once. For a fresh start, download the SVG and open it in a browser. Reload to replay. Reduced motion, print media and viewers without CSS animation show the finished poster. The files contain no scripts or external assets.
 
 Run these commands at the repository root with Node.js 22 or newer. Use your own **Save pair** JSON in place of any sample. Omit `--replay` for a [static print](ui.svg).

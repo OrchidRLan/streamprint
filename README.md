@@ -56,6 +56,8 @@ The browser prepares the PNG locally from the same vector drawing. The PNG keeps
 
 **Poster** needs both receipt and commit times for the same text. The default **HTTP pair** compares two independent requests. Switch to **UI hold** to see the second print above.
 
+Press **Play 4 s** to watch the lines grow. [Halfway through UI hold](examples/prints#replay-or-regenerate), 12 code points are still waiting for a DOM write. Choose **Replay SVG** to save the animation. **PNG** and **SVG** always save the finished print. If your device prefers reduced motion, the preview stays still.
+
 ### Generate from the terminal
 
 Use **Save pair** to collect a receipt-to-commit recording, or try [the three gallery recordings](examples) with Node.js 22+ from the repo root. The generator runs offline with no dependencies. The SVG uses system fonts.

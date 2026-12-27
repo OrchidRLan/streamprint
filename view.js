@@ -521,6 +521,7 @@ function download(name, content, type) {
 
 const posterDialog = $('posterDialog')
 const pngButton = $('posterPng')
+const posterMotion = matchMedia('(prefers-reduced-motion: no-preference)')
 
 // Prepare the bitmap before the click so the download stays inside the
 // user's gesture. A replaced preview must never enable a stale download.
@@ -555,16 +556,47 @@ async function preparePng(svg,preview,name) {
   }
 }
 
+function posterNode(svg) {
+  const doc = new DOMParser().parseFromString(svg,'image/svg+xml')
+  return document.importNode(doc.documentElement,true)
+}
+
 function previewPoster() {
   // Keep the exact SVG behind the preview. Only analyzed numbers reach
   // the renderer, never raw file contents, file names or extra metadata.
   const light = $('paper').checked
   const svg = renderDial(paired,light)
-  const doc = new DOMParser().parseFromString(svg,'image/svg+xml')
-  const preview = document.importNode(doc.documentElement,true)
-  $('posterPreview').replaceChildren(preview)
+  // Keep one container per palette. Replacing its child during playback
+  // leaves an in-flight encode of the static PNG valid.
+  const preview = document.createElement('div')
+  const still = posterNode(svg)
+  const play = $('posterPlay')
+  const save = $('posterReplay')
   const name = light ? 'streamprint-paper' : 'streamprint-night'
+  const pair = paired
+  let replay
+  const motionSvg = () => replay ??= renderDial(pair,light,true)
+  function stop() {
+    if (!preview.isConnected) return
+    preview.replaceChildren(still)
+    play.textContent = posterMotion.matches ? '▶ Play 4 s' : 'Motion off'
+    play.setAttribute('aria-disabled',String(!posterMotion.matches))
+  }
+  $('posterPreview').replaceChildren(preview)
+  $('posterMotion').hidden = pair.traces[1].end === 0
+  posterMotion.onchange = stop
+  stop()
+  play.onclick = () => {
+    if (!posterMotion.matches || preview.firstChild !== still) return stop()
+    const animation = posterNode(motionSvg())
+    animation.querySelector('.sp-hand').onanimationend = () => {
+      if (animation.isConnected) stop()
+    }
+    preview.replaceChildren(animation)
+    play.textContent = '■ Stop'
+  }
   $('posterSave').onclick = () => download(name+'.svg',svg,'image/svg+xml')
+  save.onclick = () => download(name+'-replay.svg',motionSvg(),'image/svg+xml')
   preparePng(svg,preview,name)
 }
 $('palette').onchange = previewPoster
@@ -578,6 +610,9 @@ $('posterClose').onclick = () => posterDialog.close()
 posterDialog.onclose = () => {
   if (posterDialog.open) return
   $('posterSave').onclick = null
+  $('posterPlay').onclick = null
+  $('posterReplay').onclick = null
+  posterMotion.onchange = null
   pngButton.onclick = null
   pngButton.disabled = true
   pngButton.removeAttribute('aria-busy')

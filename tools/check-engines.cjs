@@ -8,7 +8,7 @@ const {checkPosterPng} = require('./check-png.cjs')
 const {checkReport} = require('./check-report.cjs')
 const {checkStudy} = require('./check-study.cjs')
 const {checkClocks} = require('./check-clocks.cjs')
-const {checkReplay} = require('./check-replay.cjs')
+const {checkReplay,checkPosterReplay} = require('./check-replay.cjs')
 
 const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname,'../index.html')).href
@@ -64,12 +64,14 @@ async function check(browser,touch) {
     const fitsDialog = async ()=>assert(await dialog.evaluate(d=>
       d.scrollWidth===d.clientWidth && d.scrollHeight===d.clientHeight))
     await fitsDialog()
+    const checkPaper = await checkPosterReplay(page,example('stories/immediate'),touch)
     await checkPosterPng(page,'night',touch)
     if (touch) {
       await page.setViewportSize({width:568,height:320})
       await fitsDialog()
     }
     await activate('#palette label:last-child span')
+    await checkPaper()
     await checkPosterPng(page,'paper',touch)
     await activate('#posterClose')
     await dialog.waitFor({state:'hidden'})

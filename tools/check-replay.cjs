@@ -1,5 +1,7 @@
 // Sample the published SVGs on their own CSS clocks. No wall-clock sleeps.
 const assert = require('node:assert/strict')
+const {execFileSync} = require('node:child_process')
+const {readFile} = require('node:fs/promises')
 const {resolve} = require('node:path')
 const {pathToFileURL} = require('node:url')
 
@@ -52,4 +54,53 @@ async function checkReplay(browser) {
     await page.close()
   }
 }
-module.exports = {checkReplay}
+async function checkPosterReplay(page,source,touch) {
+  const play = page.locator('#posterPlay')
+  const save = page.getByRole('button',{name:'Save replay SVG poster'})
+  const hand = page.locator('#posterPreview .sp-hand')
+  const activate = button=>touch ? button.tap() : button.press('Enter')
+  const start = async ()=>{
+    await activate(play)
+    await hand.waitFor()
+    assert.match(await play.innerText(),/Stop/)
+    if (!touch) assert(await play.evaluate(b=>b===document.activeElement))
+  }
+  const still = async ()=>{
+    await hand.waitFor({state:'detached'})
+    assert.match(await play.innerText(),/Play 4 s/)
+  }
+  const exported = async light=>{
+    const expected = execFileSync(process.execPath,[resolve(__dirname,'../print.js'),source,
+      '--replay',...(light?['--paper']:[])],{timeout:10000})
+    const [file] = await Promise.all([page.waitForEvent('download'),activate(save)])
+    assert.equal(file.suggestedFilename(),'streamprint-'+(light?'paper':'night')+'-replay.svg')
+    assert.deepEqual(await readFile(await file.path()),expected)
+  }
+  const time = await page.inputValue('#time')
+  await still()
+  await start()
+  await exported(false)
+  await activate(play)
+  await still()
+  // Finishing the sweep restores the still and leaves the button usable.
+  await start()
+  await hand.evaluate(el=>el.getAnimations()[0].finish())
+  await still()
+  await start()
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('#posterPlay[aria-disabled=true]').waitFor()
+  assert.equal(await hand.count(),0)
+  assert.equal(await play.innerText(),'Motion off')
+  assert(await save.isEnabled())
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.locator('#posterPlay[aria-disabled=false]').waitFor()
+  await still()
+  assert.equal(await page.inputValue('#time'),time)
+  // The caller will switch palettes mid-preview and check static exports.
+  await start()
+  return async ()=>{
+    await still()
+    await exported(true)
+  }
+}
+module.exports = {checkReplay,checkPosterReplay}

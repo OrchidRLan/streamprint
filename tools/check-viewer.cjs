@@ -10,7 +10,7 @@ const {checkPosterPng} = require('./check-png.cjs')
 const {checkReport,checkFirstWrite} = require('./check-report.cjs')
 const {checkStudy} = require('./check-study.cjs')
 const {checkClocks} = require('./check-clocks.cjs')
-const {checkReplay} = require('./check-replay.cjs')
+const {checkReplay,checkPosterReplay} = require('./check-replay.cjs')
 const standalone = Boolean(process.argv[2])
 const entry = pathToFileURL(standalone ? resolve(process.argv[2]) : resolve(__dirname, '../index.html')).href
 
@@ -140,6 +140,7 @@ async function check(browser, width) {
       assert.equal(await focused(),'posterClose')
       assert.equal(await preview.getAttribute('viewBox'),'0 0 1080 1350')
       assert.match(await preview.locator('desc').textContent(),/747 ms/)
+      const checkPaper = await checkPosterReplay(page,path,touch)
       assert.equal(await download('#posterSave'),await readFile(resolve(__dirname,'../examples/prints/ui.svg'),'utf8'))
       await checkPosterPng(page,'night',touch)
       // Hold the next encode until a different palette has finished.
@@ -151,6 +152,8 @@ async function check(browser, width) {
         await page.keyboard.press('ArrowRight')
       }
       assert(await page.isChecked('#paper'))
+      await paceExports()
+      await checkPaper()
       const paper = execFileSync(process.execPath,[resolve(__dirname,'../print.js'),path,'--paper'],
         {timeout:10000,encoding:'utf8'})
       assert.equal(await download('#posterSave'),paper)
@@ -166,7 +169,7 @@ async function check(browser, width) {
       }
       await checkPosterPng(page,'paper',touch)
       if (width === 320) {
-        for (const [w,h] of [[320,568],[568,320],[320,900]]) {
+        for (const [w,h] of [[320,568],[568,320],[500,520],[320,900]]) {
           await page.setViewportSize({width:w,height:h})
           assert(await dialog.evaluate(d => d.scrollWidth===d.clientWidth && d.scrollHeight===d.clientHeight))
           const box = await preview.boundingBox()
@@ -199,6 +202,7 @@ async function check(browser, width) {
       await dialog.waitFor({state:'hidden'})
       await preview.waitFor({state:'detached'})
       assert(await page.locator('#posterPng').evaluate(button=>button.disabled && !button.onclick))
+      assert(await page.locator('#posterReplay,#posterPlay').evaluateAll(buttons=>buttons.every(b=>!b.onclick)))
       assert.equal(await focused(),'poster')
       assert.equal(await page.inputValue('#time'),time)
       // Opening the print pauses an active replay. Dismissing it leaves
@@ -211,6 +215,8 @@ async function check(browser, width) {
       const paused = await page.inputValue('#time')
       assert.match(await page.textContent('#play'),/Resume/)
       if (width === 1280) await page.waitForFunction(()=>!!window.finishBitmap)
+      await page.click('#posterPlay')
+      assert(await page.isVisible('#posterPreview .sp-hand'))
       await page.click('#posterClose')
       assert.equal(await page.inputValue('#time'),paused)
     }
@@ -317,6 +323,9 @@ async function check(browser, width) {
   const poster = await download('#posterSave')
   assert(!poster.includes('private'))
   assert.match(poster,/6 CODE POINTS/)
+  const replay = await download('#posterReplay')
+  assert(!replay.includes('private'))
+  assert.match(replay,/sp-clock/)
   await page.click('#posterClose')
   await page.click('#backlogTab')
   const queue = page.locator('#backlog')
@@ -446,6 +455,11 @@ async function check(browser, width) {
   await page.waitForFunction(()=>document.getElementById('time').max==='1')
   assert.equal(await page.inputValue('#time'),'1')
   await checkReport(page,zero,0,touch)
+  await page.click('#poster')
+  assert(!await page.isVisible('#posterPlay'))
+  assert(!await page.isVisible('#posterReplay'))
+  assert(await page.isVisible('#posterSave'))
+  await page.click('#posterClose')
   await page.selectOption('#recording','http')
   await page.click('#play')
   assert.equal(await page.textContent('#inspection'),'')

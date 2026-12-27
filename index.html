@@ -116,12 +116,15 @@ html:has(#posterDialog[open]){overflow:hidden}
   position:relative;padding:26px;gap:20px 8px;border-left:1px solid #d6d6cd
 }
 #posterTitle{font-size:30px;letter-spacing:-.055em;margin:0 0 5px}
-.poster-meta,#posterGuide,#palette,#posterDownloads{grid-column:1/-1}
+.poster-meta,#posterGuide,#palette,#posterDownloads,#posterMotion{grid-column:1/-1}
 .poster-meta span{font:12px ui-monospace,monospace;letter-spacing:.03em}
 #posterClose{position:absolute;right:17px;top:17px;width:44px;height:44px;font-size:23px;line-height:1;padding:0}
 #posterGuide{margin:0;font-size:15px}
-#posterDownloads{display:flex;gap:8px}
-#posterDownloads button{min-height:44px;flex:1;padding-inline:6px;white-space:nowrap}
+#posterDownloads,#posterMotion:not([hidden]){display:flex;gap:8px}
+:is(#posterDownloads,#posterMotion) button{min-height:44px;flex:1;padding-inline:6px;white-space:nowrap}
+#posterPlay{color:#075f55;border-color:#075f55}
+#posterPlay:hover{background:#dbeee9}
+#posterPlay[aria-disabled=true]{color:#666760;background:transparent;border-color:#a5a69f;cursor:default}
 #posterPng{background:#101827;border-color:#101827;color:white}
 #posterPng:hover:enabled{color:#deff63}
 #posterPng:disabled:not([aria-busy]){cursor:not-allowed}
@@ -139,8 +142,8 @@ html:has(#posterDialog[open]){overflow:hidden}
   .poster-meta{grid-area:1/1}
   #posterGuide{font-size:13px;line-height:1.35}
 }
-@media(max-width:480px),(max-width:660px) and (orientation:portrait){
-  #posterDialog[open]{grid-template-columns:1fr;width:min(94vw,max(260px,calc(75vh - 158px)));width:min(94vw,max(260px,calc(75dvh - 158px)))}
+@media(max-width:480px),(max-width:660px) and (orientation:portrait) and (min-height:568px){
+  #posterDialog[open]{grid-template-columns:1fr;width:min(94vw,max(260px,calc(75vh - 196px)));width:min(94vw,max(260px,calc(75dvh - 196px)))}
   .poster-panel{grid-template-columns:minmax(0,1fr) auto 44px;gap:8px;padding:12px;border-left:0;border-top:1px solid #d6d6cd}
   #posterTitle{font-size:22px;margin-bottom:2px}
   .poster-meta{grid-area:1/1/2/3}
@@ -151,6 +154,10 @@ html:has(#posterDialog[open]){overflow:hidden}
   #posterDownloads{grid-column:2/4;gap:6px}
   #posterDownloads button{min-width:56px}
   #posterDownloads span{display:none}
+}
+@media(max-width:480px) and (max-height:620px),(max-width:660px) and (orientation:portrait) and (min-height:568px) and (max-height:620px){
+  #posterDialog[open]{width:min(94vw,max(260px,calc(75dvh - 154px)))}
+  #posterGuide{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 }
 #diagnosis:not([hidden]){display:grid;grid-template-columns:235px minmax(0,1fr) auto;gap:18px 36px;padding:20px 0;border-bottom:1px solid #b7b7ad}
 #diagnosis h2{margin:0;font-size:20px;letter-spacing:-.04em}
@@ -411,7 +418,7 @@ html:has(#clocks[open]){overflow:hidden}
       <h2 id="posterTitle">Timing poster</h2>
       <span id="posterStatus" role="status">1080 × 1350 px</span>
     </div>
-    <p id="posterGuide">Read clockwise. Follow each arrival inward to its DOM write. Bars on the rim show the queue depth.</p>
+    <p id="posterGuide">Read clockwise. Lines connect arrivals to DOM writes. Rim bars show the queue depth.</p>
     <div id="palette" role="radiogroup" aria-label="Poster palette">
       <label><input type="radio" name="palette" value="night" checked><span>Night</span></label>
       <label><input type="radio" name="palette" value="paper" id="paper"><span>Paper</span></label>
@@ -420,6 +427,11 @@ html:has(#clocks[open]){overflow:hidden}
       <button id="posterSave" aria-label="Save SVG poster">↓ <span>Save </span>SVG</button>
       <button id="posterPng" aria-label="Save PNG poster" disabled>↓ <span>Save </span>PNG</button>
     </div>
+    <div id="posterMotion" hidden>
+      <button id="posterPlay" aria-controls="posterPreview" aria-describedby="motionHint">▶ Play 4 s</button>
+      <button id="posterReplay" aria-label="Save replay SVG poster">↓ Replay SVG</button>
+    </div>
+    <span class="sr-only" id="motionHint">Play the recording once over four seconds. The preview and exported replay follow your device’s reduced motion setting.</span>
   </div>
 </dialog>
 <dialog id="clocks" aria-labelledby="clocksTitle" aria-describedby="clocksGuide">

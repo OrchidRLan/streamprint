@@ -30,6 +30,8 @@ Streamprint 把同一段文字的两个时间点连起来。蓝点表示应用�
 
 打开离线版，从 **HTTP pair** 菜单选 **UI hold**，点击 **Poster**。选择深色的 **Night** 或浅色的 **Paper**，再点预览里的 **PNG** 下载 1080 × 1350 像素的图片，或点 **SVG** 保存矢量图。浏览器在本地生成图片。两种格式都覆盖整段录制，按 Esc 可以回到刚才的时间点。主工具栏里的 **Save SVG** 仍然导出诊断图表。
 
+点 **Play 4 s** 看线条从接收时刻向内延伸。[播放到一半时](examples/prints#replay-or-regenerate)，外圈已经收到 24 个码点，内圈只写入了 12 个。点 **Stop** 回到完整海报。用 **Replay SVG** 下载动画，普通 **PNG** 和 **SVG** 始终保存完整静态图。如果系统开启了减少动态效果，预览会显示 **Motion off**，仍可下载动画。
+
 海报需要同一段文字的接收和写入时间。默认的 **HTTP pair** 展示两个独立请求，因此看不到 **Poster** 按钮。内置的 **CPU model**、三个浏览器录制、**Run UI demo** 和自己导入的配对记录都能生成海报。可以对比同一条模型输出的[逐块写入 PNG](examples/stories/immediate-paper.png) 和[按帧写入 SVG](examples/stories/frame.svg)。
 
 <p align="center">
