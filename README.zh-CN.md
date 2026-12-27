@@ -94,6 +94,19 @@ p95 按码点计算。第二次录制里，至少 95% 的码点在收到后的 7
 
 在延后解析的那一组，浏览器在解析 SSE 前把一块数据延后了 800 ms。单看接收时间，很容易误判服务端停了。[对照图](examples/stages/comparison.svg)中的每条时间线从各自的首个事件起算。服务端记录的是写入函数返回的时间，浏览器有独立的时钟，两端时间戳不能直接相减来计算网络延迟。按下方说明安装浏览器依赖后，运行 `node tools/loopback.js --stages` 可复现。
 
+### 两端时钟没有同步，怎么对照？
+
+用 `align.js` 按文字位置对齐同一条回答。两端各自从第一个码点开始计时。即使服务端一次写入多个码点，浏览器逐个接收，也能找到同一位置。
+
+```sh
+node align.js examples/stages/reader-writes.json examples/stages/reader.json --point 13
+node align.js examples/stages/ui-writes.json examples/stages/ui.json --point 13
+```
+
+在[浏览器延后解析](examples/stages/reader-alignment.svg)时，服务端从第 1 个码点写到第 13 个用了 410 ms，应用从收到第 1 个到收到第 13 个用了 1,212 ms。两者相差 **+802 ms**，而收到后写入 DOM 的等待仅为 0 ms。在[页面暂存文字](examples/stages/ui-alignment.svg)时，两端相差只有 +1 ms，文字却在应用里等了 **814 ms**。
+
+`Receipt shift` 表示相对首个码点的延迟变化，负值表示应用端用时更短。它不包含首次接收前的延迟，毫秒取整和时钟速率差异也会影响结果。请使用同一请求、内容和顺序都一致的录制，码点总数相同无法证明内容一致。[参数和文件格式](examples/stages#align-your-own-recordings)
+
 ### 第一批文字等了多久才写入页面？
 
 两次写入之间的间隔无法反映首次写入前的等待。用[这份浏览器录制](examples/ui-batching.json)试一下。

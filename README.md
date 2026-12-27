@@ -83,6 +83,12 @@ Read each row from left to right. Blue dots mark app receipts, orange dots mark 
 
 **Can a browser cause an arrival gap?** In a [four-run follow-up](examples/stages), delaying a Fetch stream before parsing left an **837 ms** gap in both browser tracks. The longest gap between server writes was just **35 ms**. A second clock at the server helps distinguish these cases. To repeat the experiment, add `--stages` to the loopback command below.
 
+If you recorded both ends of one response, [align by text position](examples/stages#compare-two-clocks). This works with independent clock origins and different chunk sizes. In the reader hold, the 13th code point took 410 ms to reach the server write and 1,212 ms to reach the app, measured from the first text on each clock. It then spent 0 ms waiting for the DOM.
+
+```sh
+node align.js examples/stages/reader-writes.json examples/stages/reader.json --point 13
+```
+
 ### Inspect one instant
 
 Reproduce the screenshot in a terminal with Node.js 22 or later. These commands use the saved recordings and need no dependencies or network.

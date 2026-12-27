@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" font-family="monospace">
+  <title>Streamprint / Code point 13 of 48</title>
+  <desc>Server elapsed 410 ms. App elapsed 1,212 ms. Receipt shift +802 ms. UI wait 0 ms. Each clock starts at its first text. Receipt shift ranges from -1 ms to +802 ms.</desc>
+  <rect width="1200" height="800" fill="#101827"/>
+  <text x="44" y="40" font-size="16" fill="#deff63" text-anchor="start">STREAMPRINT    /    TEXT ALIGNMENT</text>
+  <text x="1150" y="40" font-size="16" fill="#b8c7d5" text-anchor="end">SERVER   →   APP   →   DOM</text>
+  <text x="42" y="101" fill="#f6f3e9" font-family="Arial,sans-serif" font-size="46" font-weight="bold" letter-spacing="-1.8">Code point 13 of 48</text>
+  <text x="44" y="151" font-size="15" fill="#b8c7d5" text-anchor="start">SERVER ELAPSED</text><text x="44" y="190" font-size="27" fill="#f6f3e9" text-anchor="start">410 ms</text>
+  <text x="320" y="151" font-size="15" fill="#b8c7d5" text-anchor="start">APP ELAPSED</text><text x="320" y="190" font-size="27" fill="#f6f3e9" text-anchor="start">1,212 ms</text>
+  <text x="598" y="151" font-size="15" fill="#b8c7d5" text-anchor="start">RECEIPT SHIFT</text><text x="598" y="190" font-size="27" fill="#77b6ff" text-anchor="start">+802 ms</text>
+  <text x="878" y="151" font-size="15" fill="#b8c7d5" text-anchor="start">UI WAIT</text><text x="878" y="190" font-size="27" fill="#ff9669" text-anchor="start">0 ms</text>
+  <path d="M44 218H1150M44 706H1150" stroke="#45546a"/>
+  <text x="44" y="330" font-size="18" fill="#f6f3e9" text-anchor="start">Receipt shift</text><text x="44" y="360" font-size="15" fill="#b8c7d5" text-anchor="start">Longer above</text><text x="44" y="382" font-size="15" fill="#b8c7d5" text-anchor="start">Shorter below</text>
+  <text x="228" y="259" font-size="15" fill="#77b6ff" text-anchor="end">+900 ms</text><path d="M250 254H1150" stroke="#425165" stroke-dasharray="3 6"/>
+  <text x="228" y="487" font-size="15" fill="#a6ebcd" text-anchor="end">-900 ms</text><path d="M250 482H1150" stroke="#425165" stroke-dasharray="3 6"/>
+  <text x="1150" y="243" font-size="15" fill="#b8c7d5" text-anchor="end">App elapsed − server elapsed</text>
+  <text x="228" y="373" font-size="15" fill="#b8c7d5" text-anchor="end">0</text>
+  <path d="M250 368H1150" stroke="#718198"/>
+  <path d="M484.38 368v-101.59M503.13 368v-97.41M521.88 368v-93.1M540.63 368v-88.79M559.38 368v-84.49M578.13 368v-80.05M596.88 368v-75.75M615.63 368v-71.44M634.38 368v-67.13M653.13 368v-62.83M671.88 368v-58.52M690.63 368v-54.21M709.38 368v-49.91M728.13 368v-45.6M746.88 368v-41.29M765.63 368v-36.99M784.38 368v-32.68M803.13 368v-28.37M821.88 368v-24.07M840.63 368v-19.76M859.38 368v-15.33M878.13 368v-11.02M896.88 368v-6.84M915.63 368v-2.53" stroke="#77b6ff" stroke-width="14.25"/>
+  <path d="M278.13 368v0.13M334.38 368v0.13M390.63 368v0.13M409.38 368v0.13M465.63 368v0.13M934.38 368v0.13M990.63 368v0.13M1065.63 368v0.13M1121.88 368v0.13M1140.63 368v0.13" stroke="#a6ebcd" stroke-width="14.25"/>
+  <text x="44" y="574" font-size="18" fill="#f6f3e9" text-anchor="start">UI wait</text><text x="44" y="604" font-size="15" fill="#b8c7d5" text-anchor="start">From receipt</text><text x="44" y="626" font-size="15" fill="#b8c7d5" text-anchor="start">to DOM write</text><text x="228" y="556" font-size="15" fill="#ff9669" text-anchor="end">900 ms</text><path d="M250 551H1150" stroke="#425165" stroke-dasharray="3 6"/><text x="228" y="670" font-size="15" fill="#b8c7d5" text-anchor="end">0</text><path d="M250 665H1150" stroke="#718198"/>
+  <path d="M484.38 254V665" stroke="#deff63" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <circle cx="484.38" cy="266.40999999999997" r="6.5" fill="#deff63" stroke="#101827" stroke-width="2"/>
+  <circle cx="484.38" cy="665" r="6.5" fill="#deff63" stroke="#101827" stroke-width="2"/>
+  <text x="44" y="742" font-size="16" fill="#b8c7d5" text-anchor="start">One column per code point</text>
+  <text x="1150" y="742" font-size="16" fill="#b8c7d5" text-anchor="end">First code point   →   Last code point</text>
+  <text x="44" y="774" font-size="16" fill="#f6f3e9" text-anchor="start">Each elapsed time starts with the first text. Shift excludes startup and cannot measure one-way latency.</text>
+</svg>

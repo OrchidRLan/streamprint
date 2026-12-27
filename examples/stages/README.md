@@ -26,6 +26,47 @@ node report.js examples/stages/ui.json --at-ms 812
 
 The first queue is empty. The second holds 11 code points, the oldest waiting 369 ms. This is a separate recording from the three built-in examples, so the timing and counts differ slightly.
 
+## Compare two clocks
+
+Use `align.js` to follow the same text through both recordings. Each clock starts counting at its **first code point**. The server can write a batch of 25 code points in one call while the app receives those same 25 in separate callbacks. Position 13 still refers to the same point in the text.
+
+```sh
+node align.js examples/stages/server-writes.json examples/stages/server.json --point 13
+node align.js examples/stages/reader-writes.json examples/stages/reader.json --point 13
+node align.js examples/stages/ui-writes.json examples/stages/ui.json --point 13
+```
+
+| Code point 13 | Server elapsed | App elapsed | Receipt shift | Wait from receipt to DOM |
+| --- | ---: | ---: | ---: | ---: |
+| Server hold | 1,224 ms | 1,224 ms | 0 ms | 0 ms |
+| Reader hold | 410 ms | 1,212 ms | +802 ms | 0 ms |
+| UI hold | 408 ms | 409 ms | +1 ms | 814 ms |
+
+**Receipt shift** is the change in delay since the first code point. Subtract server elapsed time from app elapsed time. For the reader hold, the difference peaks at +802 ms, drops to +20 ms by position 36 and finishes at −1 ms. The final value alone would hide the stall. For the UI hold, the largest change happens after receipt.
+
+<p align="center">
+  <a href="reader-alignment.svg"><img width="49%" src="reader-alignment.svg" alt="Reader hold. The blue receipt shift reaches 802 ms at position 13. The UI wait stays at zero."/></a>
+  <a href="ui-alignment.svg"><img width="49%" src="ui-alignment.svg" alt="UI hold. The receipt shift stays within 1 ms. Orange bars show up to 814 ms waiting for a DOM write."/></a>
+</p>
+
+[Reader hold](reader-alignment.svg) · [UI hold](ui-alignment.svg). Read from the first code point to the last. A positive shift means more time has elapsed at the app since its first receipt. A negative shift means less time has elapsed. One-millisecond differences can come from rounding. Clock rate drift can affect longer recordings. The calculation removes initial delay and cannot recover one-way network latency.
+
+### Align your own recordings
+
+Use the **same response** in both files. Text must be appended unchanged and in order. Streamprint rejects different totals, but timing data alone cannot detect equal-length edits or two unrelated responses of the same length.
+
+1. Record server text writes as a [single trace](reader-writes.json). Each event holds elapsed milliseconds on the server clock and the number of visible Unicode code points in the write. Exclude SSE framing, JSON syntax and non-text events. See [the local server](../../tools/loopback.js).
+2. Supply the app's [receipt and DOM recording](../../README.md#instrument-an-app) as the second file. A single receipt trace also works. In that case the output omits UI wait. Use `-` for either file to read from stdin.
+3. Pick a one-based position with `--point N`. Omit it to select the earliest point with the largest absolute shift or UI wait, whichever is larger. Use `--json` for the selected point, extrema and final shift. Use `--svg` for a single-file chart.
+
+```sh
+mkdir -p .local
+node align.js examples/stages/reader-writes.json examples/stages/reader.json --point 36 --json
+node align.js examples/stages/reader-writes.json examples/stages/reader.json --svg > .local/reader.svg
+```
+
+The chart groups longer texts into 256 columns. Each preserves the largest positive shift, largest negative shift and longest UI wait present in the group. The highlighted dots and all numerical results use exact positions. The [alignment code](../../shared/align.js) walks event boundaries without allocating an entry per character.
+
 ## What changed in each run
 
 1. **Steady** schedules one SSE delta every 32 ms on a local HTTP server. Chromium appends each one as the parser delivers it.
