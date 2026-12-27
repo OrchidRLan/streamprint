@@ -12,14 +12,17 @@ import {createWriteRecorder} from '../server-writes.js'
 import {compareStreams} from './loopback-print.js'
 import {stageNames,compareStages} from './stage-print.js'
 import {emitMessages} from './messages-fixture.js'
+import {emitResponses} from './responses-fixture.js'
 
 const text = 'Rain falls on the river. A tram hums across. 🚋 雨'
 const frames = Array.from(text)
 const useSDK = process.argv.includes('--ai-sdk')
 const messages = process.argv.includes('--messages')
+const responses = process.argv.includes('--responses')
 const stages = process.argv.includes('--stages')
-if (useSDK && messages) throw Error('Choose one loopback protocol at a time.')
-if (stages && (useSDK || messages)) throw Error('--stages requires the Chat Completions fixture.')
+if ([useSDK,messages,responses].filter(Boolean).length > 1) throw Error('Choose one loopback protocol at a time.')
+if (stages && (useSDK || messages)) throw Error('--stages requires Chat Completions or Responses.')
+const format = messages ? 'messages' : responses ? 'responses' : 'sse'
 const sdk = useSDK ? await import('./ai-sdk/mock.js') : null
 if (sdk && process.argv.includes('--check')) await import('./ai-sdk/check-finish.js')
 const hold = 12, release = 36, interval = 32
@@ -47,6 +50,7 @@ async function emit(res, buffered, writer) {
   const groups = schedule(res,buffered)
   if (sdk) return sdk.emitUIMessage(res,groups)
   if (messages) return emitMessages(res,groups)
+  if (responses) return emitResponses(res,groups,{writer})
   res.writeHead(200, {'Content-Type':'text/event-stream', 'Cache-Control':'no-store'})
   res.flushHeaders()
   for await (const group of groups) {
@@ -82,7 +86,7 @@ const server = createServer((req,res) => {
 
 // Runs in Chromium. The receipt mark is at application delivery, after SSE
 // parsing. The commit mark follows the actual append, before any screen paint.
-async function measure({mode,path,hold,release,text,useSDK,messages}) {
+async function measure({mode,path,hold,release,text,useSDK,format}) {
   const {capture,captureUIMessage,formatOf} = await import('/protocol.js')
   const output = document.querySelector('output')
   output.replaceChildren()
@@ -90,6 +94,7 @@ async function measure({mode,path,hold,release,text,useSDK,messages}) {
   const start = performance.now()
   const response = await fetch(path,{cache:'no-store', signal:AbortSignal.timeout(15000)})
   if (!response.ok) throw Error('Loopback request failed')
+  if (formatOf(response.headers.get('content-type')) !== 'sse') throw Error('Expected SSE')
   let index = 0, pending = ''
   function onText(delta) {
     trace.receive(delta)
@@ -117,7 +122,7 @@ async function measure({mode,path,hold,release,text,useSDK,messages}) {
   }
   const wire = useSDK
     ? await captureUIMessage(response, start, onText)
-    : await capture(body, messages ? 'messages' : formatOf(response.headers.get('content-type')), start, onText)
+    : await capture(body, format, start, onText)
   if (mode === 'reader' && !held) throw Error('No Fetch block remained for the reader hold')
   if (output.textContent !== text || wire.events.length !== index)
     throw Error('The rendered text or event count changed')
@@ -133,7 +138,7 @@ async function run() {
     const rows = []
     for (const mode of cases) {
       const path = endpoints.includes(mode) ? '/'+mode : '/steady'
-      const pair = await page.evaluate(measure, {mode,path,hold,release,text,useSDK,messages})
+      const pair = await page.evaluate(measure, {mode,path,hold,release,text,useSDK,format})
       if (stages) {
         rows.push({mode,pair,writer:writers.get(mode).finish()})
         continue
@@ -177,7 +182,7 @@ try {
   console.table(summary)
   if (!process.argv.includes('--check')) {
     await mkdir('.local',{recursive:true})
-    const prefix = stages ? 'stages' : useSDK ? 'ai-sdk' : messages ? 'messages' : 'loopback'
+    const prefix = useSDK ? 'ai-sdk' : format !== 'sse' ? format : stages ? 'stages' : 'loopback'
     const dir = await mkdtemp('.local/'+prefix+'-')
     for (const {mode,pair,writer} of rows) {
       await writeFile(join(dir,mode+'.json'),JSON.stringify(pair)+'\n')

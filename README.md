@@ -142,6 +142,20 @@ The [test model](tools/ai-sdk/mock.js) generates synthetic reasoning and text. T
 
 After installing the SDK, run `node tools/ai-sdk/check-finish.js`. The [check](tools/ai-sdk/check-finish.js) sends the same text through two mock model runs. One stops normally and one hits a token limit. Both streams end in `[DONE]` and only the first yields a recording. It then checks 15 UI parts against the SDK schema and SSE serializer. Four yield recordings, four report incomplete output and seven have invalid fields. This needs no browser and also runs under `--ai-sdk --check`.
 
+### Check OpenAI Responses snapshots
+
+**A completion event can arrive even after a relay drops a delta.** Suppose the stream delivers `a` and the final text is `a🍵`. The stream has one measured arrival, and the final text contains two Unicode code points. The reader rejects the recording. Treating the missing symbol as arriving at completion would invent a timestamp.
+
+With the Playwright setup above, run these checks against the [local Responses fixture](tools/responses-fixture.js). They require no account or API key.
+
+```sh
+node tools/loopback.js --responses --stages
+node tools/check-http.js
+node --test test/response-snapshots.test.js
+```
+
+The first command follows 48 synthetic deltas through four conditions. Each stream repeats the full text in the text, content part, output item and response snapshots. Chromium must render exactly 48 code points. The second command checks two broken streams, one with missing text and one with a conflicting final response. Both fail without creating the requested `--out` file. The tests also cover interleaved parts and input split into individual bytes.
+
 ### Repeat with Anthropic Messages
 
 With the same Playwright setup, run the three conditions against a [local Messages fixture](tools/messages-fixture.js).
@@ -378,7 +392,7 @@ The probe timestamps each decoded block at the client. Events completed in the s
 
 - [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) (`text/event-stream`) accepts CR, LF or CRLF, comments and multiline data. A blank line must finish each event, including the sentinel. A lone unindexed choice is treated as choice zero.
 - [Chat Completions](https://developers.openai.com/api/docs/guides/streaming-responses#chat-completions) tracks the finish of choice zero independently of usage and other choices. A declared `chat.completion.chunk` stream or a choice zero with a `finish_reason` field needs a final `stop`, `tool_calls` or `function_call` before `[DONE]`. Tool handoffs measure only this response’s visible text. A token cutoff, content filter, unsupported finish reason or text after a finish invalidates the capture. Compact compatible streams that omit both the object type and finish field can still finish with `[DONE]` alone. In that case the probe cannot verify why generation stopped.
-- [Responses events](https://developers.openai.com/api/reference/resources/responses/streaming-events) must include the JSON `type`. The reader combines output text deltas in arrival order and skips tool arguments, reasoning, refusals and repeated text snapshots. An `output_text.done` event ends one part. Only `response.completed` with status `completed` finishes the trace. Failed or incomplete responses produce no trace, even after text arrives.
+- [Responses events](https://developers.openai.com/api/reference/resources/responses/streaming-events) must include the JSON `type`. Only output text deltas count as arrivals. With `output_index` and `content_index`, the reader checks each part’s code point count against `response.output_text.done` and rejects further deltas for a closed part. It tracks up to 50,000 indexed text parts. Only `response.completed` with status `completed` finishes the trace. A typed final `output` array lets the reader check total assistant text length even if a proxy omitted the indices. Missing or untyped snapshots can limit these checks. [Length checks](#check-openai-responses-snapshots) cannot detect same-length substitutions.
 - [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) must start with an empty assistant message. Blocks open and close in index order from zero. Only `text_delta` events inside initially empty text blocks count. The reader ignores pings, thinking, citations, tool data and unknown events. It accepts the [stop reasons](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons) `end_turn`, `stop_sequence` and `tool_use` followed by `message_stop`. A tool handoff covers only the visible text in that one response. The reader never runs tools. A cut-off, refusal, pause, unknown stop reason or missing final event invalidates the trace.
 - [AI SDK UI messages](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol) require SSE and the `x-vercel-ai-ui-message-stream: v1` header. Only `text-delta` parts between matching `text-start` and `text-end` IDs count, in arrival order. The reader permits 256 open text parts with IDs up to 1,024 UTF-16 units. It requires `[DONE]` even when the optional `finish` part is omitted. Stream errors, aborts, step resets and malformed [finish reasons](https://ai-sdk.dev/docs/reference/ai-sdk-core/stream-text) invalidate the recording, as do `error`, `interrupted`, `length` and `content-filter`. The reader accepts `stop`, `tool-calls`, `other` and an omitted reason. With `other` or no reason, the cause of termination is unknown. The plain text stream protocol is unsupported.
 - [Ollama streams](https://docs.ollama.com/api/streaming) use `application/x-ndjson`. The reader also accepts `application/ndjson` and a final JSON record without a newline. It includes text on the final `done: true` record. When supplied, [`done_reason`](https://github.com/ollama/ollama/blob/main/llm/server.go#L250-L267) must be `stop` on that final record. A `length` cutoff or unknown reason fails the recording.

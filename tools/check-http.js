@@ -9,6 +9,7 @@ import {execFile, execFileSync} from 'node:child_process'
 import {promisify} from 'node:util'
 import assert from 'node:assert/strict'
 import {emitMessages} from './messages-fixture.js'
+import {emitResponses} from './responses-fixture.js'
 
 const run = promisify(execFile)
 let requests = 0
@@ -30,14 +31,7 @@ const server = createServer(async (req,res) => {
     res.end(JSON.stringify({done:true,done_reason:req.url.endsWith('?partial') ? 'length' : 'stop'}))
   } else if (req.url.startsWith('/v1/responses')) {
     assert.deepEqual(payload,{model:'mock',stream:true,input:'PRIVATE_IN',store:false})
-    res.writeHead(200,{'Content-Type':'text/event-stream'})
-    res.write('event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"PRIVATE_OUT"}\n\n')
-    res.write('data: {"type":"response.output_text.done","text":"PRIVATE_OUT"}\n\n')
-    if (req.url === '/v1/responses?partial') {
-      res.end('data: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"PRIVATE_REASON"}}}\n\n')
-    } else {
-      res.end('data: {"type":"response.completed","response":{"status":"completed","output":[{"text":"PRIVATE_OUT"}]}}\n\n')
-    }
+    await emitResponses(res,[['PRIVATE_OUT']],{fault:req.url.split('?')[1]})
   } else if (req.url.startsWith('/v1/messages')) {
     assert.equal(req.headers['anthropic-version'],'2026-10-21')
     assert.deepEqual(payload,{model:'mock',stream:true,max_tokens:1024,messages:[{role:'user',content:'PRIVATE_IN'}]})
@@ -82,8 +76,12 @@ async function checkOutput() {
     assert.equal(requests,before)
     await assert.rejects(probe('/api/chat?partial','--out',file),
       {code:1,stdout:'',stderr:'Ollama output reached the token limit\n'})
+    for (const mode of ['missing','changed']) {
+      await assert.rejects(probe('/v1/responses?'+mode,'--out',file),
+        {code:1,stdout:'',stderr:'Responses text length differs from streamed deltas\n'})
+    }
     assert.deepEqual(await readdir(dir),[])
-    assert.equal(requests,before+1)
+    assert.equal(requests,before+3)
     const {stdout,stderr} = await probe('/api/chat','--out='+file)
     assert.equal(stdout,'')
     assert.equal(stderr,'')
@@ -93,10 +91,10 @@ async function checkOutput() {
     assert.equal(JSON.parse(result).received.codePoints,11)
     await assert.rejects(probe('/api/chat','--out',file),
       {code:1,stdout:'',stderr:'Output already exists. Choose a new file.\n'})
-    assert.equal(requests,before+2)
+    assert.equal(requests,before+4)
     assert.deepEqual(await readdir(dir),[name])
     assert.equal(await readFile(file,'utf8'),saved)
-    console.log('PASS file capture, existing output and invalid arguments before HTTP')
+    console.log('PASS file capture, Responses length mismatch, existing output and invalid arguments before HTTP')
   } finally {
     await rm(dir,{recursive:true,force:true})
   }

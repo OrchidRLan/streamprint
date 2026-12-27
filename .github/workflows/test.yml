@@ -41,6 +41,8 @@ jobs:
         run: node tools/check-viewer.cjs
       - name: Compare server writes, delayed reads and DOM batching over loopback SSE
         run: node tools/loopback.js --stages --check
+      - name: Check Responses deltas and final snapshots across all four conditions
+        run: node tools/loopback.js --responses --stages --check
       - name: Check Anthropic Messages with a synthetic local stream
         run: node tools/loopback.js --messages --check
       - name: Check AI SDK UI message streams with a local mock model

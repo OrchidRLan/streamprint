@@ -78,30 +78,97 @@ function ollamaText(obj) {
   return text
 }
 
-// Responses uses the same SSE framing as Chat Completions but has different
-// delta fields and a response-level terminal event. Part snapshots repeat
-// text, so counting them would both inflate the total and invent late arrivals.
-function responseEvent(obj, eventType) {
-  const {type, response} = obj
-  if (typeof type !== 'string' || !type || (eventType && eventType !== 'message' && eventType !== type)) {
-    throw Error('Malformed Responses event')
+function countPoints(text,kind='delta') {
+  let size = 0
+  for (const point of text) {
+    // JSON escapes can produce lone surrogates even after strict UTF-8 decoding.
+    const code = point.codePointAt(0)
+    if (code >= 0xd800 && code <= 0xdfff) throw Error('Invalid Unicode text '+kind)
+    size++
   }
-  switch (type) {
-    case 'response.output_text.delta':
-      if (typeof obj.delta !== 'string') throw Error('Malformed Responses delta')
-      return {text:obj.delta}
-    case 'response.completed':
-      if (response?.status !== 'completed' || response.error || response.incomplete_details) {
-        throw Error('Invalid Responses completion')
+  return size
+}
+
+// A Responses snapshot is evidence about earlier arrivals. Never emit it
+// as another delta. Retain only positions, lengths and completion flags.
+function responsesReader() {
+  const parts = new Map()
+  let total = 0, indexed = true
+  function locate({output_index:i,content_index:j}) {
+    for (const n of [i,j]) {
+      if (n !== undefined && (!Number.isSafeInteger(n) || n < 0))
+        throw Error('Invalid Responses text index')
+    }
+    if (i === undefined || j === undefined) return
+    const key = i+':'+j
+    if (!parts.has(key)) {
+      if (parts.size >= MAX_CHUNKS) throw Error('Too many Responses text parts')
+      parts.set(key,{size:0,closed:false})
+    }
+    const part = parts.get(key)
+    if (part.closed) throw Error('Unexpected Responses data after text part finish')
+    return part
+  }
+  function check(expected,observed) {
+    if (expected !== observed) throw Error('Responses text length differs from streamed deltas')
+  }
+  function snapshot(text) {
+    if (typeof text !== 'string') throw Error('Malformed Responses text snapshot')
+    return countPoints(text,'snapshot')
+  }
+  function verifyOutput(output) {
+    if (output === undefined) return
+    if (!Array.isArray(output)) throw Error('Invalid Responses output')
+    let size = 0, complete = true
+    for (const [i,item] of output.entries()) {
+      // A compact proxy can omit types. It gives no reliable total.
+      if (!item?.type) complete = false
+      if (item?.type !== 'message' || (item.role && item.role !== 'assistant')) continue
+      if (!Array.isArray(item.content)) throw Error('Invalid Responses message')
+      for (const [j,part] of item.content.entries()) {
+        if (!part?.type) complete = false
+        if (part?.type !== 'output_text') continue
+        const length = snapshot(part.text)
+        if (indexed) check(length,parts.get(i+':'+j)?.size ?? 0)
+        size += length
       }
-      return {done:true}
-    case 'response.failed':
-    case 'response.incomplete':
-    case 'response.cancelled':
-    case 'error':
-      throw Error('Upstream did not complete the response')
-    default:
-      return {}
+    }
+    if (complete) check(size,total)
+  }
+  return (obj,eventType) => {
+    const {type,response} = obj
+    if (typeof type !== 'string' || !type || (eventType && eventType !== 'message' && eventType !== type))
+      throw Error('Malformed Responses event')
+    switch (type) {
+      case 'response.output_text.delta': {
+        if (typeof obj.delta !== 'string') throw Error('Malformed Responses delta')
+        const part = locate(obj)
+        const size = countPoints(obj.delta)
+        total += size
+        if (part) part.size += size
+        else if (size) indexed = false
+        return {text:obj.delta,size}
+      }
+      case 'response.output_text.done': {
+        const part = locate(obj)
+        const length = snapshot(obj.text)
+        if (indexed && part) check(length,part.size)
+        if (part) part.closed = true
+        return {}
+      }
+      case 'response.completed':
+        if (response?.status !== 'completed' || response.error || response.incomplete_details)
+          throw Error('Invalid Responses completion')
+        verifyOutput(response.output)
+        return {done:true}
+      case 'response.failed':
+      case 'response.incomplete':
+      case 'response.cancelled':
+      case 'error':
+        throw Error('Upstream did not complete the response')
+      default:
+        return {}
+    }
   }
 }
 
@@ -228,7 +295,7 @@ export async function captureUIMessage(response, start = performance.now(), onTe
 // The returned trace still contains only timings and lengths.
 export async function capture(body, format, start = performance.now(), onText) {
   if (!body) throw Error('Missing stream body')
-  const readEvent = format === 'responses' ? responseEvent : format === 'messages' ? messagesReader() : null
+  const readEvent = format === 'responses' ? responsesReader() : format === 'messages' ? messagesReader() : null
   const chat = format === 'sse' ? chatReader() : null
   const uiParts = format === 'ai-sdk' ? new Set() : null
   const sse = !!(chat || readEvent || uiParts)
@@ -246,12 +313,13 @@ export async function capture(body, format, start = performance.now(), onText) {
       return
     }
     const obj = parseRecord(raw)
-    let text
+    let text, points
     if (uiParts) {
       text = uiText(obj, uiParts)
     } else if (readEvent) {
       const event = readEvent(obj, eventType)
       text = event.text
+      points = event.size
       done = event.done === true
     } else if (chat) {
       text = chat.text(obj)
@@ -263,14 +331,7 @@ export async function capture(body, format, start = performance.now(), onText) {
       if (events.length >= MAX_CHUNKS) throw Error('Trace exceeds 50,000 visible chunks')
       if (!Number.isSafeInteger(observed) || observed < 0 || observed > 86400000)
         throw Error('Expected a start time within the past 24 hours')
-      let size = 0
-      for (const point of text) {
-        // JSON escapes can produce lone surrogates even after strict UTF-8 decoding.
-        const code = point.codePointAt(0)
-        if (code >= 0xd800 && code <= 0xdfff) throw Error('Invalid Unicode text delta')
-        size++
-      }
-      events.push([observed, size])
+      events.push([observed, points ?? countPoints(text)])
       onText?.(text)
     }
   }

@@ -240,6 +240,8 @@ node probe.js http://127.0.0.1:11434/api/chat llama3.2 --out .local/a.json
 
 部分兼容服务只发送文字增量和 `[DONE]`，既没有声明 `chat.completion.chunk`，也没有给出 `finish_reason` 字段。探针接受这种简化格式，但无法核实停止原因。详见[各协议的结束条件](README.md#reader-behavior)。
 
+**增量里少了一段文字，结束事件还能正常到达吗？** 可以。例如 [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/streaming-events) 只传来了 `a`，最终快照却是 `a🍵`。探针会拒绝这次录制，因为无法知道第二个码点何时到达。有完整的 `output_index` 和 `content_index` 时，探针按段核对码点数。缺少索引时，仍可用带类型的最终输出核对总数。省略快照会限制核对范围，等长替换也无法靠长度识别。
+
 ### 在本地复现实验
 
 下面的命令需要联网安装开发依赖。实验用本机回环地址传输合成内容，不需要模型密钥。
@@ -263,7 +265,9 @@ node tools/loopback.js --ai-sdk
 
 要检查 [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) 事件流，运行 `node tools/loopback.js --messages`。本地服务先发送模拟的思考块、签名和心跳。浏览器只把文本块内的 `text_delta` 写入页面。另可运行 `node tools/check-http.js`，确认达到 token 上限的截断响应不会生成有效录制。两项检查都不连接外部模型接口。
 
-打开命令打印的目录，查看 `comparison.svg`，或把三份 JSON 依次导入离线查看器。每次实测的时间会随机器负载变化。
+要检查 [Responses 的重复快照](README.md#check-openai-responses-snapshots)，运行 `node tools/loopback.js --responses --stages`。本机服务依次发送 48 个合成码点，随后在四种结束事件里重复整段文字。Chromium 会检查页面最终只写入这 48 个码点。另可运行 `node tools/check-http.js`，确认遗漏增量或最终长度冲突时不会留下录制文件。
+
+打开命令打印的目录，查看 `comparison.svg`，或把 JSON 导入离线查看器。带 `--stages` 的实验可在 **Compare clocks** 里同时选中同一组的两份文件，例如 `reader-writes.json` 和 `reader.json`。每次实测的时间会随机器负载变化。
 
 ## 这些数据能说明什么
 
