@@ -81,6 +81,8 @@ Read each row from left to right. Blue dots mark app receipts, orange dots mark 
 - **Server hold.** Both tracks go quiet. At 1,255 ms, 25 code points arrive and reach the DOM within the same recorded millisecond.
 - **UI hold.** The blue dots keep coming. The lines converge on one DOM append. Halfway through that pause the app already has text it could display. The 95th percentile wait is 747 ms.
 
+**Can a browser cause an arrival gap?** In a [four-run follow-up](examples/stages), delaying a Fetch stream before parsing left an **837 ms** gap in both browser tracks. The longest gap between server writes was just **35 ms**. A second clock at the server helps distinguish these cases. To repeat the experiment, add `--stages` to the loopback command below.
+
 ### Inspect one instant
 
 Reproduce the screenshot in a terminal with Node.js 22 or later. These commands use the saved recordings and need no dependencies or network.

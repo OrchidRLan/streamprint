@@ -1,5 +1,5 @@
-// Controlled server-side and UI-side holds on the same synthetic SSE stream.
-// Only the fixed HTML, scripts and two synthetic endpoints are served.
+// Controlled holds on the same synthetic SSE stream. Only the fixed HTML,
+// scripts and synthetic endpoints are served.
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -9,17 +9,22 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import metrics from '../shared/metrics.js'
 import {compareStreams} from './loopback-print.js'
+import {stageNames,compareStages} from './stage-print.js'
 import {emitMessages} from './messages-fixture.js'
 
 const text = 'Rain falls on the river. A tram hums across. 🚋 雨'
 const frames = Array.from(text)
 const useSDK = process.argv.includes('--ai-sdk')
 const messages = process.argv.includes('--messages')
+const stages = process.argv.includes('--stages')
 if (useSDK && messages) throw Error('Choose one loopback protocol at a time.')
+if (stages && (useSDK || messages)) throw Error('--stages requires the Chat Completions fixture.')
 const sdk = useSDK ? await import('./ai-sdk/mock.js') : null
 if (sdk && process.argv.includes('--check')) await import('./ai-sdk/check-finish.js')
 const hold = 12, release = 36, interval = 32
-const cases = ['steady','server','ui']
+const cases = stages ? stageNames : ['steady','server','ui']
+const endpoints = stages ? stageNames : ['steady','server']
+const writers = new Map()
 const scripts = new Map()
 for (const name of ['protocol.js','recorder.js']) {
   scripts.set('/'+name, await readFile(new URL('../'+name,import.meta.url)))
@@ -37,7 +42,8 @@ async function* schedule(res, buffered) {
   }
 }
 
-async function emit(res, buffered) {
+async function emit(res, buffered, writer) {
+  const start = performance.now()
   const groups = schedule(res,buffered)
   if (sdk) return sdk.emitUIMessage(res,groups)
   if (messages) return emitMessages(res,groups)
@@ -46,6 +52,9 @@ async function emit(res, buffered) {
   for await (const group of groups) {
     res.write(group.map(content =>
       'data: '+JSON.stringify({object:'chat.completion.chunk',choices:[{index:0,delta:{content},finish_reason:null}]})+'\n\n').join(''))
+    // One timestamp per application write, regardless of how TCP or Fetch
+    // later splits or combines the SSE records. Exclude the final sentinel.
+    if (writer) writer.events.push([Math.round(performance.now()-start),group.length])
   }
   res.end('data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
 }
@@ -58,8 +67,13 @@ const server = createServer((req,res) => {
     return res.end('<!doctype html><output></output><script src="/recorder.js"></script>')
   }
   if (scripts.has(req.url)) return res.writeHead(200,{'Content-Type':'text/javascript'}).end(scripts.get(req.url))
-  if (req.url === '/steady' || req.url === '/server') {
-    emit(res,req.url === '/server').catch(() => res.destroy())
+  const mode = endpoints.find(name => req.url === '/'+name)
+  if (mode) {
+    if (stages) {
+      if (writers.has(mode)) return res.writeHead(409).end()
+      writers.set(mode,{version:1,events:[]})
+    }
+    emit(res,mode === 'server',writers.get(mode)).catch(() => res.destroy())
     return
   }
   res.writeHead(404).end()
@@ -67,14 +81,13 @@ const server = createServer((req,res) => {
 
 // Runs in Chromium. The receipt mark is at application delivery, after SSE
 // parsing. The commit mark follows the actual append, before any screen paint.
-async function measure({mode,hold,release,text,useSDK,messages}) {
+async function measure({mode,path,hold,release,text,useSDK,messages}) {
   const {capture,captureUIMessage,formatOf} = await import('/protocol.js')
   const output = document.querySelector('output')
   output.replaceChildren()
   const trace = createStreamprint()
   const start = performance.now()
-  const response = await fetch(mode === 'server' ? '/server' : '/steady',
-    {cache:'no-store', signal:AbortSignal.timeout(15000)})
+  const response = await fetch(path,{cache:'no-store', signal:AbortSignal.timeout(15000)})
   if (!response.ok) throw Error('Loopback request failed')
   let index = 0, pending = ''
   function onText(delta) {
@@ -86,9 +99,25 @@ async function measure({mode,hold,release,text,useSDK,messages}) {
     trace.commit(pending)
     pending = ''
   }
+  let body = response.body
+  let held = false
+  if (mode === 'reader') {
+    // Delay one raw Fetch block before parsing. Backpressure keeps later
+    // blocks in order without blocking the browser's main thread.
+    body = body.pipeThrough(new TransformStream({
+      async transform(bytes,controller) {
+        if (!held && index >= hold) {
+          held = true
+          await new Promise(resolve => setTimeout(resolve,800))
+        }
+        controller.enqueue(bytes)
+      }
+    }))
+  }
   const wire = useSDK
     ? await captureUIMessage(response, start, onText)
-    : await capture(response.body, messages ? 'messages' : formatOf(response.headers.get('content-type')), start, onText)
+    : await capture(body, messages ? 'messages' : formatOf(response.headers.get('content-type')), start, onText)
+  if (mode === 'reader' && !held) throw Error('No Fetch block remained for the reader hold')
   if (output.textContent !== text || wire.events.length !== index)
     throw Error('The rendered text or event count changed')
   return trace.finish()
@@ -102,7 +131,12 @@ async function run() {
     await page.goto(origin)
     const rows = []
     for (const mode of cases) {
-      const pair = await page.evaluate(measure, {mode,hold,release,text,useSDK,messages})
+      const path = endpoints.includes(mode) ? '/'+mode : '/steady'
+      const pair = await page.evaluate(measure, {mode,path,hold,release,text,useSDK,messages})
+      if (stages) {
+        rows.push({mode,pair,writer:writers.get(mode)})
+        continue
+      }
       const stats = metrics.analyzePair(pair)
       const [receipt,commit] = stats.traces
       assert.equal(receipt.events.length, frames.length)
@@ -117,21 +151,7 @@ async function run() {
   }
 }
 
-server.listen(0,'127.0.0.1')
-await once(server,'listening')
-try {
-  const rows = await run()
-  console.table(rows.map(({pair,...summary}) => summary))
-  const svg = compareStreams(Object.fromEntries(rows.map(({mode,pair}) => [mode,pair])))
-  if (!process.argv.includes('--check')) {
-    await mkdir('.local',{recursive:true})
-    const dir = await mkdtemp(useSDK ? '.local/ai-sdk-' : messages ? '.local/messages-' : '.local/loopback-')
-    for (const {mode,pair} of rows) {
-      await writeFile(join(dir,mode+'.json'),JSON.stringify(pair)+'\n')
-    }
-    await writeFile(join(dir,'comparison.svg'),svg)
-    console.log('Open '+join(dir,'comparison.svg')+' or import any of the three JSON files into Streamprint.')
-  }
+function comparePairs(rows) {
   // Compare the observed signals rather than enforcing exact wall times.
   const [baseline,serverHold,uiHold] = rows
   const minimum = (release-hold)*interval*0.75
@@ -142,6 +162,29 @@ try {
   assert(serverHold.receiptGapMs > Math.max(uiHold.receiptGapMs,baseline.receiptGapMs)*2 &&
     uiHold.uiP95Ms > Math.max(serverHold.uiP95Ms,baseline.uiP95Ms)*2,
     'Timing noise obscured the contrast. Rerun on a less busy host.')
+  return {
+    summary:rows.map(({pair,...summary}) => summary),
+    svg:compareStreams(Object.fromEntries(rows.map(({mode,pair}) => [mode,pair])))
+  }
+}
+
+server.listen(0,'127.0.0.1')
+await once(server,'listening')
+try {
+  const rows = await run()
+  const {summary,svg} = stages ? compareStages(rows) : comparePairs(rows)
+  console.table(summary)
+  if (!process.argv.includes('--check')) {
+    await mkdir('.local',{recursive:true})
+    const prefix = stages ? 'stages' : useSDK ? 'ai-sdk' : messages ? 'messages' : 'loopback'
+    const dir = await mkdtemp('.local/'+prefix+'-')
+    for (const {mode,pair,writer} of rows) {
+      await writeFile(join(dir,mode+'.json'),JSON.stringify(pair)+'\n')
+      if (writer) await writeFile(join(dir,mode+'-writes.json'),JSON.stringify(writer)+'\n')
+    }
+    await writeFile(join(dir,'comparison.svg'),svg)
+    console.log('Open '+join(dir,'comparison.svg')+' or import the JSON files into Streamprint.')
+  }
 } finally {
   server.close()
   server.closeAllConnections()

@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="818" viewBox="0 0 1240 818" font-family="Arial,sans-serif" fill="#20211e">
+  <title>Where does the longest pause first appear?</title>
+  <desc>Longest gaps in milliseconds for server writes, app receipts and DOM writes, respectively. Steady 35, 35, 35. Server hold 850, 851, 851. Reader hold 35, 837, 837. UI hold 35, 35, 848. Each strip starts at its own first event.</desc>
+  <rect width="1240" height="818" fill="#f6f5ef"/>
+  <text x="40" y="45" font-family="monospace" font-size="17" fill="#006459" text-anchor="start">STREAMPRINT   /   STAGE STUDY</text>
+  <text x="1200" y="45" font-family="monospace" font-size="17" fill="#565751" text-anchor="end">NODE  →  CHROMIUM     /     LOCAL SSE</text>
+  <text x="38" y="116" font-size="54" font-weight="bold" letter-spacing="-2.3">Where does the pause first appear?</text>
+  <text x="40" y="182" font-family="monospace" font-size="17" fill="#565751" text-anchor="start">CONDITION</text>
+  <text x="282" y="182" font-family="monospace" font-size="18" fill="#006459" text-anchor="start">01  SERVER WRITE</text><text x="592" y="182" font-family="monospace" font-size="18" fill="#234ad8" text-anchor="start">02  APP RECEIPT</text><text x="902" y="182" font-family="monospace" font-size="18" fill="#b83f13" text-anchor="start">03  DOM WRITE</text>
+  <g transform="translate(0 206)">
+      <path d="M40 0H1200" stroke="#bcbdb3"/>
+      <text x="40" y="48" font-size="25" font-weight="bold">Steady</text>
+      <text x="40" y="85" font-family="monospace" font-size="16" fill="#565751" text-anchor="start">UI p95  0 ms</text>
+      <g transform="translate(282 0)" fill="#006459">
+      <text y="42" font-size="34" font-weight="bold">35<tspan font-size="18"> ms</tspan></text>
+      <rect x="5.28" y="55" width="5.44" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#006459" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.28 71v18M10.72 71v18M16 71v18M21.28 71v18M26.56 71v18M31.84 71v18M36.8 71v18M42.08 71v18M47.36 71v18M52.64 71v18M57.92 71v18M63.2 71v18M68.48 71v18M73.76 71v18M79.04 71v18M84.32 71v18M89.6 71v18M94.88 71v18M100.16 71v18M105.6 71v18M110.88 71v18M116.16 71v18M121.44 71v18M126.72 71v18M132 71v18M137.28 71v18M142.56 71v18M148 71v18M153.12 71v18M158.4 71v18M163.68 71v18M168.96 71v18M174.24 71v18M179.52 71v18M184.8 71v18M190.24 71v18M195.36 71v18M200.64 71v18M206.08 71v18M211.2 71v18M216.48 71v18M221.92 71v18M227.04 71v18M232.32 71v18M237.76 71v18M242.88 71v18M248.32 71v18" stroke="#006459" stroke-width="2.4"/>
+    </g>
+<g transform="translate(592 0)" fill="#234ad8">
+      <text y="42" font-size="34" font-weight="bold">35<tspan font-size="18"> ms</tspan></text>
+      <rect x="10.56" y="55" width="5.44" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#234ad8" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.28 71v18M10.56 71v18M16 71v18M21.28 71v18M26.56 71v18M31.84 71v18M36.8 71v18M42.08 71v18M47.36 71v18M52.49 71v18M57.92 71v18M63.2 71v18M68.33 71v18M73.76 71v18M79.04 71v18M84.17 71v18M89.6 71v18M94.88 71v18M100.16 71v18M105.44 71v18M110.72 71v18M116.16 71v18M121.44 71v18M126.72 71v18M131.84 71v18M137.28 71v18M142.56 71v18M147.84 71v18M152.96 71v18M158.4 71v18M163.68 71v18M168.96 71v18M174.24 71v18M179.52 71v18M184.8 71v18M190.08 71v18M195.36 71v18M200.64 71v18M205.92 71v18M211.2 71v18M216.48 71v18M221.76 71v18M227.04 71v18M232.32 71v18M237.6 71v18M242.88 71v18M248.16 71v18" stroke="#234ad8" stroke-width="2.4"/>
+    </g>
+<g transform="translate(902 0)" fill="#b83f13">
+      <text y="42" font-size="34" font-weight="bold">35<tspan font-size="18"> ms</tspan></text>
+      <rect x="10.56" y="55" width="5.44" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#b83f13" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.28 71v18M10.56 71v18M16 71v18M21.28 71v18M26.56 71v18M31.84 71v18M36.8 71v18M42.08 71v18M47.36 71v18M52.49 71v18M57.92 71v18M63.2 71v18M68.33 71v18M73.76 71v18M79.04 71v18M84.17 71v18M89.6 71v18M94.88 71v18M100.16 71v18M105.44 71v18M110.72 71v18M116.16 71v18M121.44 71v18M126.72 71v18M131.84 71v18M137.28 71v18M142.56 71v18M147.84 71v18M152.96 71v18M158.4 71v18M163.68 71v18M168.96 71v18M174.24 71v18M179.52 71v18M184.8 71v18M190.08 71v18M195.36 71v18M200.64 71v18M205.92 71v18M211.2 71v18M216.48 71v18M221.76 71v18M227.04 71v18M232.32 71v18M237.6 71v18M242.88 71v18M248.16 71v18" stroke="#b83f13" stroke-width="2.4"/>
+    </g>
+    </g>
+<g transform="translate(0 329)">
+      <path d="M40 0H1200" stroke="#bcbdb3"/>
+      <text x="40" y="48" font-size="25" font-weight="bold">Server hold</text>
+      <text x="40" y="85" font-family="monospace" font-size="16" fill="#565751" text-anchor="start">UI p95  0 ms</text>
+      <g transform="translate(282 0)" fill="#006459">
+      <text y="42" font-size="34" font-weight="bold">850<tspan font-size="18"> ms</tspan></text>
+      <rect x="58.08" y="55" width="132" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#006459" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.28 71v18M10.56 71v18M16 71v18M21.12 71v18M26.4 71v18M31.68 71v18M36.96 71v18M42.24 71v18M47.52 71v18M52.96 71v18M58.08 71v18M190.08 55v50M195.2 71v18M200.48 71v18M205.61 71v18M210.89 71v18M216.17 71v18M221.45 71v18M226.73 71v18M232.16 71v18M237.29 71v18M242.57 71v18M247.85 71v18" stroke="#006459" stroke-width="2.4"/>
+    </g>
+<g transform="translate(592 0)" fill="#234ad8">
+      <text y="42" font-size="34" font-weight="bold">851<tspan font-size="18"> ms</tspan></text>
+      <rect x="57.92" y="55" width="132.16" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#234ad8" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.28 71v18M10.56 71v18M15.84 71v18M20.96 71v18M26.4 71v18M31.68 71v18M36.8 71v18M42.24 71v18M47.52 71v18M52.8 71v18M57.92 71v18M190.08 55v50M195.2 71v18M200.48 71v18M205.45 71v18M210.89 71v18M216.17 71v18M221.45 71v18M226.73 71v18M232.01 71v18M237.29 71v18M242.57 71v18M247.69 71v18" stroke="#234ad8" stroke-width="2.4"/>
+    </g>
+<g transform="translate(902 0)" fill="#b83f13">
+      <text y="42" font-size="34" font-weight="bold">851<tspan font-size="18"> ms</tspan></text>
+      <rect x="57.92" y="55" width="132.16" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#b83f13" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.28 71v18M10.56 71v18M15.84 71v18M20.96 71v18M26.4 71v18M31.68 71v18M36.8 71v18M42.24 71v18M47.52 71v18M52.8 71v18M57.92 71v18M190.08 55v50M195.2 71v18M200.48 71v18M205.45 71v18M210.89 71v18M216.17 71v18M221.45 71v18M226.73 71v18M232.01 71v18M237.29 71v18M242.57 71v18M247.69 71v18" stroke="#b83f13" stroke-width="2.4"/>
+    </g>
+    </g>
+<g transform="translate(0 452)">
+      <path d="M40 0H1200" stroke="#bcbdb3"/>
+      <text x="40" y="48" font-size="25" font-weight="bold">Reader hold</text>
+      <text x="40" y="85" font-family="monospace" font-size="16" fill="#565751" text-anchor="start">UI p95  0 ms</text>
+      <g transform="translate(282 0)" fill="#006459">
+      <text y="42" font-size="34" font-weight="bold">35<tspan font-size="18"> ms</tspan></text>
+      <rect x="0" y="55" width="5.44" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#006459" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.44 71v18M10.72 71v18M16 71v18M21.43 71v18M26.71 71v18M31.84 71v18M37.27 71v18M42.55 71v18M47.68 71v18M52.96 71v18M58.39 71v18M63.67 71v18M68.8 71v18M74.08 71v18M79.36 71v18M84.64 71v18M90.07 71v18M95.35 71v18M100.63 71v18M105.91 71v18M111.19 71v18M116.47 71v18M121.75 71v18M127.03 71v18M132.31 71v18M137.59 71v18M142.87 71v18M148.15 71v18M153.43 71v18M158.71 71v18M163.99 71v18M169.43 71v18M174.71 71v18M179.83 71v18M185.11 71v18M190.55 71v18M195.83 71v18M201.11 71v18M206.54 71v18M211.82 71v18M216.95 71v18M222.23 71v18M227.66 71v18M232.94 71v18M238.07 71v18M243.5 71v18M248.78 71v18" stroke="#006459" stroke-width="2.4"/>
+    </g>
+<g transform="translate(592 0)" fill="#234ad8">
+      <text y="42" font-size="34" font-weight="bold">837<tspan font-size="18"> ms</tspan></text>
+      <rect x="58.24" y="55" width="129.98" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#234ad8" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.28 71v18M10.72 71v18M16 71v18M21.28 71v18M26.71 71v18M31.84 71v18M37.12 71v18M42.4 71v18M47.68 71v18M52.96 71v18M58.24 71v18M188.22 55v50M190.39 71v18M195.83 71v18M201.11 71v18M206.39 71v18M211.82 71v18M216.95 71v18M222.23 71v18M227.51 71v18M232.94 71v18M238.07 71v18M243.35 71v18M248.63 71v18" stroke="#234ad8" stroke-width="2.4"/>
+    </g>
+<g transform="translate(902 0)" fill="#b83f13">
+      <text y="42" font-size="34" font-weight="bold">837<tspan font-size="18"> ms</tspan></text>
+      <rect x="58.24" y="55" width="129.98" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#b83f13" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.28 71v18M10.72 71v18M16 71v18M21.28 71v18M26.71 71v18M31.84 71v18M37.12 71v18M42.4 71v18M47.68 71v18M52.96 71v18M58.24 71v18M188.22 55v50M190.39 71v18M195.83 71v18M201.11 71v18M206.39 71v18M211.82 71v18M216.95 71v18M222.23 71v18M227.51 71v18M232.94 71v18M238.07 71v18M243.35 71v18M248.63 71v18" stroke="#b83f13" stroke-width="2.4"/>
+    </g>
+    </g>
+<g transform="translate(0 575)">
+      <path d="M40 0H1200" stroke="#bcbdb3"/>
+      <text x="40" y="48" font-size="25" font-weight="bold">UI hold</text>
+      <text x="40" y="85" font-family="monospace" font-size="16" fill="#565751" text-anchor="start">UI p95  747 ms</text>
+      <g transform="translate(282 0)" fill="#006459">
+      <text y="42" font-size="34" font-weight="bold">35<tspan font-size="18"> ms</tspan></text>
+      <rect x="42.08" y="55" width="5.44" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#006459" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.28 71v18M10.56 71v18M15.68 71v18M20.96 71v18M26.24 71v18M31.52 71v18M36.8 71v18M42.08 71v18M47.52 71v18M52.8 71v18M58.08 71v18M63.36 71v18M68.48 71v18M73.76 71v18M79.04 71v18M84.48 71v18M89.6 71v18M94.88 71v18M100.16 71v18M105.6 71v18M110.72 71v18M116 71v18M121.28 71v18M126.72 71v18M132 71v18M137.12 71v18M142.4 71v18M147.84 71v18M152.81 71v18M158.09 71v18M163.21 71v18M168.49 71v18M173.93 71v18M179.05 71v18M184.33 71v18M189.77 71v18M194.89 71v18M200.17 71v18M205.45 71v18M210.89 71v18M216.01 71v18M221.29 71v18M226.57 71v18M232.01 71v18M237.13 71v18M242.41 71v18M247.69 71v18" stroke="#006459" stroke-width="2.4"/>
+    </g>
+<g transform="translate(592 0)" fill="#234ad8">
+      <text y="42" font-size="34" font-weight="bold">35<tspan font-size="18"> ms</tspan></text>
+      <rect x="0" y="55" width="5.44" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#234ad8" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.44 71v18M10.72 71v18M15.84 71v18M21.12 71v18M26.24 71v18M31.68 71v18M36.96 71v18M42.24 71v18M47.52 71v18M52.96 71v18M58.24 71v18M63.52 71v18M68.64 71v18M73.92 71v18M79.2 71v18M84.48 71v18M89.76 71v18M95.04 71v18M100.32 71v18M105.6 71v18M110.88 71v18M116.16 71v18M121.44 71v18M126.72 71v18M132.16 71v18M137.28 71v18M142.56 71v18M147.84 71v18M152.96 71v18M158.24 71v18M163.37 71v18M168.65 71v18M173.93 71v18M179.21 71v18M184.49 71v18M189.92 71v18M195.05 71v18M200.33 71v18M205.61 71v18M210.89 71v18M216.17 71v18M221.45 71v18M226.73 71v18M232.01 71v18M237.29 71v18M242.57 71v18M247.85 71v18" stroke="#234ad8" stroke-width="2.4"/>
+    </g>
+<g transform="translate(902 0)" fill="#b83f13">
+      <text y="42" font-size="34" font-weight="bold">848<tspan font-size="18"> ms</tspan></text>
+      <rect x="58.24" y="55" width="131.69" height="50" opacity=".13"/>
+      <path d="M0 80H264" stroke="#b83f13" stroke-opacity=".35"/>
+      <path d="M0 71v18M5.44 71v18M10.72 71v18M15.84 71v18M21.12 71v18M26.24 71v18M31.68 71v18M36.96 71v18M42.24 71v18M47.52 71v18M52.96 71v18M58.24 71v18M189.92 55v50M195.05 71v18M200.33 71v18M205.61 71v18M210.89 71v18M216.17 71v18M221.45 71v18M226.73 71v18M232.01 71v18M237.29 71v18M242.57 71v18M247.85 71v18" stroke="#b83f13" stroke-width="2.4"/>
+    </g>
+    </g>
+  <path d="M40 698H1200" stroke="#20211e"/>
+  <text x="40" y="738" font-size="20">Shading marks the longest gap. Taller strokes show more text at the same millisecond.</text>
+  <text x="40" y="782" font-family="monospace" font-size="16" fill="#565751" text-anchor="start">EACH STRIP STARTS AT ITS FIRST EVENT   /   0–1700 ms   /   48 CODE POINTS PER RUN</text>
+</svg>
