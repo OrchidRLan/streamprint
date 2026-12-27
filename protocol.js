@@ -171,9 +171,16 @@ function messagesReader() {
 function uiText(obj, open) {
   const {type, id} = obj
   if (typeof type !== 'string' || !type) throw Error('Malformed UI message event')
-  if (type === 'error' || type === 'abort' ||
-      (type === 'finish' && ['error','interrupted','length','content-filter'].includes(obj.finishReason))) {
-    throw Error('UI message did not complete')
+  if (type === 'error' || type === 'abort') throw Error('UI message did not complete')
+  if (type === 'finish') {
+    // UI parts carry an optional string. A provider-level object such as
+    // {unified:'length'} would otherwise slip past the cutoff check.
+    const reason = obj.finishReason
+    if (['error','interrupted','length','content-filter'].includes(reason))
+      throw Error('UI message did not complete')
+    if (reason !== undefined && !['stop','tool-calls','other'].includes(reason))
+      throw Error('Malformed UI finish reason')
+    return
   }
   if (type === 'reset-step') throw Error('UI step resets require a new recording')
   if (type !== 'text-start' && type !== 'text-delta' && type !== 'text-end') return

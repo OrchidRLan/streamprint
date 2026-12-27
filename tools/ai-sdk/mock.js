@@ -3,7 +3,7 @@
 import {streamText} from 'ai'
 import {MockLanguageModelV3} from 'ai/test'
 
-async function* parts(groups) {
+async function* parts(groups,unified) {
   yield {type:'stream-start',warnings:[]}
   yield {type:'reasoning-start',id:'r'}
   yield {type:'reasoning-delta',id:'r',delta:'This synthetic reasoning must stay out of the DOM.'}
@@ -13,16 +13,19 @@ async function* parts(groups) {
     for (const delta of group) yield {type:'text-delta',id:'t',delta}
   }
   yield {type:'text-end',id:'t'}
-  yield {type:'finish',finishReason:{unified:'stop',raw:'stop'},
+  yield {type:'finish',finishReason:{unified,raw:unified},
     usage:{inputTokens:{total:undefined},outputTokens:{total:undefined}}}
 }
 
 // The model is a local test double. The AI SDK handles conversion from
 // model events to UI message parts, including actual HTTP headers and SSE.
-export function emitUIMessage(res,groups) {
+export function mockResult(groups,unified = 'stop') {
   const model = new MockLanguageModelV3({
-    doStream:async () => ({stream:ReadableStream.from(parts(groups))})
+    doStream:async () => ({stream:ReadableStream.from(parts(groups,unified))})
   })
-  const result = streamText({model,prompt:'Local timing fixture',maxRetries:0})
-  result.pipeUIMessageStreamToResponse(res,{sendReasoning:true})
+  return streamText({model,prompt:'Local timing fixture',maxRetries:0})
+}
+
+export function emitUIMessage(res,groups) {
+  mockResult(groups).pipeUIMessageStreamToResponse(res,{sendReasoning:true})
 }

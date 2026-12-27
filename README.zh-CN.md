@@ -205,6 +205,10 @@ npm ci --prefix tools/ai-sdk --ignore-scripts
 node tools/loopback.js --ai-sdk
 ```
 
+即使看到 `[DONE]`，也要检查 [UI 消息流](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol)的 `finish` 事件。`"finishReason":"length"` 表示输出已截断。如果中转服务直接传入 `"finishReason":{"unified":"length"}`，字段格式也不符合界面协议。两种情况都会让录制失败。若省略停止原因或返回 `other`，读取器会接受已正常结束的流，但无法核实停止原因。
+
+装好 SDK 后，运行 `node tools/ai-sdk/check-finish.js`。模拟模型先返回两次相同的文字，一次正常停止，一次报告达到 token 上限。两次都以 `[DONE]` 结束，只有第一次会生成录制。接着，脚本用 SDK 自带的校验器和串流代码核对 [15 种情况](tools/ai-sdk/check-finish.js)。其中 4 种可生成录制，4 种表示输出未完成，7 种字段格式有误。此项检查无需浏览器，也包含在 `--ai-sdk --check` 中。
+
 要检查 [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) 事件流，运行 `node tools/loopback.js --messages`。本地服务先发送模拟的思考块、签名和心跳。浏览器只把文本块内的 `text_delta` 写入页面。另可运行 `node tools/check-http.js`，确认达到 token 上限的截断响应不会生成有效录制。两项检查都不连接外部模型接口。
 
 打开命令打印的目录，查看 `comparison.svg`，或把三份 JSON 依次导入离线查看器。每次实测的时间会随机器负载变化。

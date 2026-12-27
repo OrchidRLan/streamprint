@@ -17,6 +17,7 @@ const useSDK = process.argv.includes('--ai-sdk')
 const messages = process.argv.includes('--messages')
 if (useSDK && messages) throw Error('Choose one loopback protocol at a time.')
 const sdk = useSDK ? await import('./ai-sdk/mock.js') : null
+if (sdk && process.argv.includes('--check')) await import('./ai-sdk/check-finish.js')
 const hold = 12, release = 36, interval = 32
 const cases = ['steady','server','ui']
 const scripts = new Map()

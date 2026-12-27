@@ -11,18 +11,52 @@ const done = 'data: [DONE]\n\n'
 const response = raw => new Response(raw, {headers})
 const read = raw => captureUIMessage(response(raw))
 
-test('UI v1 works at every UTF-8 split without optional message start and finish', async () => {
-  const bytes = new TextEncoder().encode(start+delta+end+done)
+function* splits(raw) {
+  const bytes = new TextEncoder().encode(raw)
   for (let i=1; i<bytes.length; i++) {
-    const stream = new ReadableStream({
+    yield new ReadableStream({
       start(controller) {
         controller.enqueue(bytes.slice(0,i))
         controller.enqueue(bytes.slice(i))
         controller.close()
       }
     })
-    const result = await captureUIMessage(response(stream))
+  }
+}
+
+test('UI v1 works at every UTF-8 split without optional message start and finish', async () => {
+  for (const stream of splits(start+delta+end+done)) {
+    const result = await read(stream)
     assert.deepEqual(result.events.map(pair => pair[1]),[2])
+  }
+})
+
+test('UI finish can omit a reason or report a tool handoff, stop or other outcome', async () => {
+  for (const finishReason of [undefined,'stop','tool-calls','other']) {
+    const raw = start+delta+end+part('finish','private',{finishReason})
+    assert.deepEqual((await read(raw+done)).events.map(pair=>pair[1]),[2])
+    await assert.rejects(read(raw),/completion marker/)
+  }
+  // A merged stream may emit another completed step before [DONE].
+  const step = start+delta+end+part('finish','a',{finishReason:'tool-calls'})
+  assert.deepEqual((await read(step+start+delta+end+done)).events.map(pair=>pair[1]),[2,2])
+  await assert.rejects(read(step+part('finish','a',{finishReason:'length'})+done),/did not complete/)
+})
+
+test('malformed UI finish reasons invalidate provisional text without echoing untrusted fields', async () => {
+  for (const finishReason of [null,'','private','stop ','constructor',false,1,['stop'],{unified:'stop'}]) {
+    const raw = start+delta+end+part('finish','private',{finishReason})+done
+    await assert.rejects(read(raw),{message:'Malformed UI finish reason'})
+  }
+})
+
+test('a provider-shaped cutoff in a UI finish part fails at every UTF-8 split', async () => {
+  const finish = part('finish','private',{finishReason:{unified:'length',raw:'private'}})
+  for (const stream of splits(start+delta+end+finish+done)) {
+    const seen = []
+    await assert.rejects(captureUIMessage(response(stream),undefined,text=>seen.push(text)),
+      {message:'Malformed UI finish reason'})
+    assert.deepEqual(seen,['雨🌧'])
   }
 })
 
