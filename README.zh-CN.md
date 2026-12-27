@@ -123,7 +123,9 @@ node tools/stories/run.js --repeat 12
 - **只有浏览器时**，点 **Run UI demo**，当前标签页会逐个接收合成文字，每 12 个码点批量写入一次。保持标签页可见，观察这台设备上的实际计时。
 - **已有两份独立请求的记录时**，分别用 **Import A** 和 **Import B** 载入，比较首次到达和最长停顿。两次独立请求无法计算同一段文字在应用里的等待时间。
 - **测自己的前端**时，参考[记录器示例](README.md#instrument-an-app)，在应用收到文字时调用 `receive`，在实际追加到 DOM 后调用 `commit`。把 `finish()` 的结果保存为 JSON，再用任一导入按钮载入。配对依赖文字顺序，请在 Markdown 重写、替换或删减之前记录。
-- **测模型接口**时，[HTTP 探针](README.md#capture-your-own-http-stream)支持 Ollama chat 和 generate、Chat Completions、OpenAI Responses。远程服务会收到请求内容，可能产生费用。使用可信的服务地址，并先确认数据保留规则。
+- **测模型接口**时，[HTTP 探针](README.md#capture-your-own-http-stream)支持 Ollama chat 和 generate、Chat Completions、OpenAI Responses 和 Anthropic Messages。远程服务会收到请求内容，可能产生费用。使用可信的服务地址，并先确认数据保留规则。
+
+对于以 `/v1/messages` 或 `/v1/messages/` 结尾的路径，探针使用单独的 `STREAMPRINT_MESSAGES_KEY` 作为 `x-api-key`，请求上限为 1,024 个输出 token。其他远程路径使用 `STREAMPRINT_KEY`。两种密钥都不会发给 `localhost`、`127.0.0.1` 或 `[::1]`。
 
 ### 在本地复现实验
 
@@ -141,6 +143,8 @@ node tools/loopback.js
 npm ci --prefix tools/ai-sdk --ignore-scripts
 node tools/loopback.js --ai-sdk
 ```
+
+要检查 [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) 事件流，运行 `node tools/loopback.js --messages`。本地服务先发送模拟的思考块、签名和心跳。浏览器只把文本块内的 `text_delta` 写入页面。另可运行 `node tools/check-http.js`，确认达到 token 上限的截断响应不会生成有效录制。两项检查都不连接外部模型接口。
 
 打开命令打印的目录，查看 `comparison.svg`，或把三份 JSON 依次导入离线查看器。每次实测的时间会随机器负载变化。
 

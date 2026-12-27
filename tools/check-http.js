@@ -5,6 +5,7 @@ import {once} from 'node:events'
 import {execFile, execFileSync} from 'node:child_process'
 import {promisify} from 'node:util'
 import assert from 'node:assert/strict'
+import {emitMessages} from './messages-fixture.js'
 
 const run = promisify(execFile)
 const server = createServer(async (req,res) => {
@@ -12,6 +13,7 @@ const server = createServer(async (req,res) => {
   for await (const chunk of req) input += chunk
   const payload = JSON.parse(input)
   assert.equal(req.headers.authorization, undefined)
+  assert.equal(req.headers['x-api-key'], undefined)
   assert.equal(payload.stream,true)
   if (req.url === '/api/generate') {
     assert.equal(payload.prompt, 'PRIVATE_IN')
@@ -27,6 +29,10 @@ const server = createServer(async (req,res) => {
     } else {
       res.end('data: {"type":"response.completed","response":{"status":"completed","output":[{"text":"PRIVATE_OUT"}]}}\n\n')
     }
+  } else if (req.url.startsWith('/v1/messages')) {
+    assert.equal(req.headers['anthropic-version'],'2026-10-21')
+    assert.deepEqual(payload,{model:'mock',stream:true,max_tokens:1024,messages:[{role:'user',content:'PRIVATE_IN'}]})
+    await emitMessages(res,[['PRIVATE_OUT']],req.url.endsWith('?partial') ? 'max_tokens' : 'end_turn')
   } else if (req.url === '/malformed') {
     res.writeHead(200,{'Content-Type':'text/event-stream'})
     res.end('data: {"choices": ["PRIVATE_OUT"\r\r')
@@ -44,10 +50,10 @@ const cli = fileURLToPath(new URL('../probe.js', import.meta.url))
 const report = fileURLToPath(new URL('../report.js', import.meta.url))
 const probe = path => run(process.execPath, [cli, 'http://127.0.0.1:'+server.address().port+path,'mock'],{
   timeout: 10000,
-  env: {STREAMPRINT_KEY:'PRIVATE_KEY',STREAMPRINT_PROMPT:'PRIVATE_IN'}
+  env: {STREAMPRINT_KEY:'PRIVATE_KEY',STREAMPRINT_MESSAGES_KEY:'PRIVATE_MESSAGES_KEY',STREAMPRINT_PROMPT:'PRIVATE_IN'}
 })
 try {
-  for (const [path,n] of [['/api/generate',11],['/v1/chat/completions',2],['/v1/responses',11]]) {
+  for (const [path,n] of [['/api/generate',11],['/v1/chat/completions',2],['/v1/responses',11],['/v1/messages',11]]) {
     const {stdout,stderr} = await probe(path)
     assert.equal(stderr,'')
     assert(!stdout.includes('PRIVATE'))
@@ -65,5 +71,7 @@ try {
   await assert.rejects(probe('/malformed'),{stdout:'',stderr:'Malformed stream data\n',code:1})
   await assert.rejects(probe('/v1/responses?partial'),
     {stdout:'',stderr:'Upstream did not complete the response\n',code:1})
+  await assert.rejects(probe('/v1/messages?partial'),
+    {stdout:'',stderr:'Messages response did not complete normally\n',code:1})
   console.log('PASS malformed and incomplete stream redaction')
 } finally {server.close()}

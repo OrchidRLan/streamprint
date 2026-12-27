@@ -52,6 +52,67 @@ function responseEvent(obj, eventType) {
   }
 }
 
+// One append-only Anthropic Messages response. Track the current block
+// without retaining message IDs, block payloads, tool inputs or signatures.
+function messagesReader() {
+  let started = false, next = 0, block = null, finishing = false, reason
+  return (obj,eventType) => {
+    const {type,index,delta} = obj
+    if (typeof type !== 'string' || !type || (eventType && eventType !== 'message' && eventType !== type))
+      throw Error('Malformed Messages event')
+    switch (type) {
+      case 'error':
+        throw Error('Upstream reported an error')
+      case 'message_start':
+        if (started || obj.message?.role !== 'assistant' ||
+            !Array.isArray(obj.message.content) || obj.message.content.length)
+          throw Error('Expected one new assistant message')
+        started = true
+        break
+      case 'content_block_start': {
+        const content = obj.content_block
+        if (!started || finishing || block || index !== next ||
+            typeof content?.type !== 'string' || !content.type)
+          throw Error('Unexpected Messages block start')
+        block = content.type === 'text' ? 'text' : 'other'
+        if (block === 'text' && content.text !== '')
+          throw Error('Expected an empty text block before deltas')
+        break
+      }
+      case 'content_block_delta':
+        if (!block || index !== next || typeof delta?.type !== 'string' || !delta.type)
+          throw Error('Unexpected Messages block delta')
+        if (delta.type === 'text_delta') {
+          if (block !== 'text' || typeof delta.text !== 'string')
+            throw Error('Malformed Messages text delta')
+          return {text:delta.text}
+        }
+        break
+      case 'content_block_stop':
+        if (!block || index !== next) throw Error('Unexpected Messages block end')
+        block = null
+        next++
+        break
+      case 'message_delta':
+        if (!started || block || !delta || typeof delta !== 'object' || Array.isArray(delta))
+          throw Error('Unexpected Messages update')
+        finishing = true
+        if (delta.stop_reason != null) {
+          if (!['end_turn','stop_sequence','tool_use'].includes(delta.stop_reason) ||
+              (reason && reason !== delta.stop_reason))
+            throw Error('Messages response did not complete normally')
+          reason = delta.stop_reason
+        }
+        break
+      case 'message_stop':
+        if (!reason || block) throw Error('Incomplete Messages response')
+        return {done:true}
+      // Pings and future event types do not advance the message state.
+    }
+    return {}
+  }
+}
+
 // A UI message can interleave text parts with tool calls, reasoning, and
 // application data. Retain only the IDs of currently open text parts.
 function uiText(obj, open) {
@@ -107,9 +168,9 @@ export async function captureUIMessage(response, start = performance.now(), onTe
 // The returned trace still contains only timings and lengths.
 export async function capture(body, format, start = performance.now(), onText) {
   if (!body) throw Error('Missing stream body')
-  const responses = format === 'responses'
+  const readEvent = format === 'responses' ? responseEvent : format === 'messages' ? messagesReader() : null
   const uiParts = format === 'ai-sdk' ? new Set() : null
-  const sse = format === 'sse' || responses || !!uiParts
+  const sse = format === 'sse' || !!readEvent || !!uiParts
   if (!sse && format !== 'ndjson') throw Error('Unsupported stream format')
   const events = []
   let observed = 0
@@ -126,8 +187,8 @@ export async function capture(body, format, start = performance.now(), onText) {
     let text
     if (uiParts) {
       text = uiText(obj, uiParts)
-    } else if (responses) {
-      const event = responseEvent(obj, eventType)
+    } else if (readEvent) {
+      const event = readEvent(obj, eventType)
       text = event.text
       done = event.done === true
     } else if (sse) {
@@ -138,8 +199,15 @@ export async function capture(body, format, start = performance.now(), onText) {
     }
     if (typeof text === 'string' && text.length) {
       if (events.length >= MAX_CHUNKS) throw Error('Trace exceeds 50,000 visible chunks')
+      if (!Number.isSafeInteger(observed) || observed < 0 || observed > 86400000)
+        throw Error('Expected a start time within the past 24 hours')
       let size = 0
-      for (const _ of text) size++
+      for (const point of text) {
+        // JSON escapes can produce lone surrogates even after strict UTF-8 decoding.
+        const code = point.codePointAt(0)
+        if (code >= 0xd800 && code <= 0xdfff) throw Error('Invalid Unicode text delta')
+        size++
+      }
       events.push([observed, size])
       onText?.(text)
     }

@@ -9,10 +9,13 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import metrics from '../shared/metrics.js'
 import {compareStreams} from './loopback-print.js'
+import {emitMessages} from './messages-fixture.js'
 
 const text = 'Rain falls on the river. A tram hums across. 🚋 雨'
 const frames = Array.from(text)
 const useSDK = process.argv.includes('--ai-sdk')
+const messages = process.argv.includes('--messages')
+if (useSDK && messages) throw Error('Choose one loopback protocol at a time.')
 const sdk = useSDK ? await import('./ai-sdk/mock.js') : null
 const hold = 12, release = 36, interval = 32
 const cases = ['steady','server','ui']
@@ -36,6 +39,7 @@ async function* schedule(res, buffered) {
 async function emit(res, buffered) {
   const groups = schedule(res,buffered)
   if (sdk) return sdk.emitUIMessage(res,groups)
+  if (messages) return emitMessages(res,groups)
   res.writeHead(200, {'Content-Type':'text/event-stream', 'Cache-Control':'no-store'})
   res.flushHeaders()
   for await (const group of groups) {
@@ -62,7 +66,7 @@ const server = createServer((req,res) => {
 
 // Runs in Chromium. The receipt mark is at application delivery, after SSE
 // parsing. The commit mark follows the actual append, before any screen paint.
-async function measure({mode,hold,release,text,useSDK}) {
+async function measure({mode,hold,release,text,useSDK,messages}) {
   const {capture,captureUIMessage,formatOf} = await import('/protocol.js')
   const output = document.querySelector('output')
   output.replaceChildren()
@@ -83,7 +87,7 @@ async function measure({mode,hold,release,text,useSDK}) {
   }
   const wire = useSDK
     ? await captureUIMessage(response, start, onText)
-    : await capture(response.body, formatOf(response.headers.get('content-type')), start, onText)
+    : await capture(response.body, messages ? 'messages' : formatOf(response.headers.get('content-type')), start, onText)
   if (output.textContent !== text || wire.events.length !== index)
     throw Error('The rendered text or event count changed')
   return trace.finish()
@@ -97,7 +101,7 @@ async function run() {
     await page.goto(origin)
     const rows = []
     for (const mode of cases) {
-      const pair = await page.evaluate(measure, {mode,hold,release,text,useSDK})
+      const pair = await page.evaluate(measure, {mode,hold,release,text,useSDK,messages})
       const stats = metrics.analyzePair(pair)
       const [receipt,commit] = stats.traces
       assert.equal(receipt.events.length, frames.length)
@@ -120,7 +124,7 @@ try {
   const svg = compareStreams(Object.fromEntries(rows.map(({mode,pair}) => [mode,pair])))
   if (!process.argv.includes('--check')) {
     await mkdir('.local',{recursive:true})
-    const dir = await mkdtemp(useSDK ? '.local/ai-sdk-' : '.local/loopback-')
+    const dir = await mkdtemp(useSDK ? '.local/ai-sdk-' : messages ? '.local/messages-' : '.local/loopback-')
     for (const {mode,pair} of rows) {
       await writeFile(join(dir,mode+'.json'),JSON.stringify(pair)+'\n')
     }

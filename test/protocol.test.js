@@ -75,6 +75,20 @@ test('a missing body or unknown format fails clearly', async () => {
   await assert.rejects(capture(stream(ndjson),'other'), /Unsupported stream format/)
 })
 
+test('escaped lone surrogates and impossible times fail before reaching an observer', async () => {
+  const seen = []
+  for (const response of ['\ud800','bad\udfff','\udc00\ud800']) {
+    const record = JSON.stringify({response,done:true})
+    await assert.rejects(capture(stream(record),'ndjson',undefined,v=>seen.push(v)),/Invalid Unicode/)
+  }
+  for (const start of [NaN, Infinity, performance.now()+10000, performance.now()-86400001]) {
+    await assert.rejects(capture(stream(ndjson+'\n{"done":true}'),'ndjson',start,v=>seen.push(v)),/24 hours/)
+  }
+  assert.deepEqual(seen,[])
+  const trace = await capture(stream('{"response":"\\ud83c\\udf27","done":true}'),'ndjson')
+  assert.deepEqual(sizes(trace),[1])
+})
+
 test('the HTTP probe matches exact media types regardless of casing or parameters', async t => {
   const replies = [
     new Response(sse+'\n\ndata: [DONE]\n\n',{headers:{'content-type':'Text/Event-Stream; charset=utf-8'}}),
